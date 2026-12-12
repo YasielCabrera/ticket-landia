@@ -174,11 +174,11 @@ function UpdatesRow(props: { updates: DesktopUpdates }) {
       break;
     case "idle":
       status =
-        check.kind === "current"
-          ? t("update.about.current")
-          : check.kind === "unreachable"
-            ? t("update.about.unreachable", { error: check.error })
-            : t("update.about.never");
+        check.kind === "unreachable"
+          ? t("update.about.unreachable", { error: check.error })
+          : check.kind === "current" || view.latest
+            ? t("update.about.current")
+            : t("update.about.unknown");
       bad = check.kind === "unreachable";
       control = (
         <Button

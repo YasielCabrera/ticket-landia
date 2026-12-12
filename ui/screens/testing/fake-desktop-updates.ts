@@ -2,11 +2,12 @@ import { act } from "@testing-library/react";
 import { type Mock, vi } from "vitest";
 import type { DesktopUpdates, UpdateView } from "../../lib/desktop-update.js";
 
-export const IDLE: UpdateView = {
+export const IDLE: Extract<UpdateView, { state: "idle" }> = {
   enabled: true,
   product: "Issueyard",
   current: "1.0.2",
   state: "idle",
+  latest: false,
 };
 
 export const AVAILABLE: UpdateView = {
