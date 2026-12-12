@@ -62,6 +62,23 @@ describe("the sidebar's update button", () => {
     );
   });
 
+  it("on hover, says the app is up to date only once a check found nothing newer", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const { bridge, push } = fakeDesktopUpdates(IDLE);
+    render(<SidebarUpdateButton updates={bridge} />);
+    hover(
+      await screen.findByRole("button", { name: t("update.button.check") }),
+    );
+    expect(screen.getByRole("status").textContent).toContain(
+      t("update.button.unknown"),
+    );
+    push({ ...IDLE, latest: true });
+    expect(screen.getByRole("status").textContent).toContain(
+      t("update.about.current"),
+    );
+    expect(bridge.check).not.toHaveBeenCalled();
+  });
+
   it("says when the feed can't be reached", async () => {
     const { bridge } = fakeDesktopUpdates(IDLE, () =>
       Promise.reject(new Error("error sending request")),

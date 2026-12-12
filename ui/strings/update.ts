@@ -24,6 +24,7 @@ export const updateStrings = {
   "update.button.failed": "Update to {version} failed. Try again",
   "update.button.pending": "Update available",
   "update.button.current": "You're on {current}.",
+  "update.button.unknown": "Click to check for a newer version.",
   "update.button.notes": "What's new",
   "update.button.downloadingTitle": "Downloading {product} {version}",
   "update.button.keepWorking":
@@ -31,7 +32,7 @@ export const updateStrings = {
   "update.about": "Updates",
   "update.about.check": "Check for updates",
   "update.about.checking": "Checking…",
-  "update.about.never": "Checked when the app starts, then every 5 minutes.",
+  "update.about.unknown": "Check for updates to see if a newer version is out.",
   "update.about.current": "You have the latest version.",
   "update.about.available": "{product} {version} is available.",
   "update.about.install": "Update and restart",

@@ -10,7 +10,11 @@ export type UpdateView = {
   product: string;
   current: string;
 } & (
-  | { state: "idle" }
+  | {
+      state: "idle";
+      /** The last check reached the feed and found nothing newer. */
+      latest: boolean;
+    }
   | { state: "available"; version: string; notes: string | null }
   | {
       state: "downloading";

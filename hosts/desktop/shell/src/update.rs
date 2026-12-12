@@ -31,12 +31,13 @@ pub fn configured(config: &tauri::Config) -> bool {
 }
 
 /// Where an update stands, as the page sees it.
-#[derive(Serialize, Clone, Debug, PartialEq, Default)]
+#[derive(Serialize, Clone, Debug, PartialEq)]
 #[serde(tag = "state", rename_all = "camelCase")]
 pub enum Status {
-    /// Nothing newer is known.
-    #[default]
-    Idle,
+    /// Nothing newer is known. `latest` is true while the last check reached
+    /// the feed and found nothing newer, so the page can say the app is up to
+    /// date; before the first check, and after one that failed, it is false.
+    Idle { latest: bool },
     Available {
         version: String,
         notes: Option<String>,
@@ -50,6 +51,12 @@ pub enum Status {
     Installing { version: String },
     /// The update did not go in; the app runs on as it was.
     Failed { version: String, error: String },
+}
+
+impl Default for Status {
+    fn default() -> Self {
+        Status::Idle { latest: false }
+    }
 }
 
 impl Status {
@@ -89,6 +96,15 @@ impl Updates {
         }
         tell(app);
     }
+
+    /// Records what a check found while nothing newer is known.
+    fn settle(&self, app: &AppHandle, latest: bool) {
+        if let Status::Idle { latest: was } = self.status() {
+            if was != latest {
+                self.set(app, Status::Idle { latest });
+            }
+        }
+    }
 }
 
 fn product(app: &AppHandle) -> String {
@@ -119,10 +135,11 @@ fn tell(app: &AppHandle) {
     }
 }
 
-/// Asks the feed. A newer version becomes the status; anything else — up to
-/// date, offline, a feed that is not there — changes nothing and is logged.
-/// The error goes back to whoever asked: the timer drops it, so a check made
-/// on its own never bothers anyone; About's "Check for updates" shows it.
+/// Asks the feed. A newer version becomes the status. While nothing newer is
+/// known, the answer sets whether the app is known to be the latest: yes when
+/// the feed says so, no when it could not be reached. The error goes back to
+/// whoever asked: the timer drops it, so a check made on its own never
+/// bothers anyone; About's "Check for updates" shows it.
 async fn check(app: &AppHandle) -> Result<(), String> {
     let updates = app.state::<Updates>();
     if updates.status().busy() {
@@ -164,10 +181,12 @@ async fn check(app: &AppHandle) -> Result<(), String> {
         }
         Ok(None) => {
             diag::log("update         : up to date");
+            updates.settle(app, true);
             Ok(())
         }
         Err(error) => {
             diag::log(format!("update         : check failed: {error}"));
+            updates.settle(app, false);
             Err(error.to_string())
         }
     }
@@ -306,7 +325,7 @@ pub fn update_install(app: AppHandle) -> Result<(), String> {
     let updates = app.state::<Updates>();
     match updates.status() {
         Status::Available { .. } | Status::Failed { .. } => {}
-        Status::Idle => return Err("No update is waiting.".into()),
+        Status::Idle { .. } => return Err("No update is waiting.".into()),
         _ => return Ok(()),
     }
     tauri::async_runtime::spawn(install(app.clone()));
@@ -339,8 +358,26 @@ mod tests {
     }
 
     #[test]
+    fn the_page_learns_when_the_app_is_the_latest() {
+        let view = View {
+            enabled: true,
+            product: "Sektar".into(),
+            current: "1.0.9".into(),
+            status: Status::Idle { latest: true },
+        };
+        assert_eq!(
+            serde_json::to_value(&view).unwrap(),
+            serde_json::json!({
+                "enabled": true, "product": "Sektar", "current": "1.0.9",
+                "state": "idle", "latest": true
+            })
+        );
+        assert_eq!(Status::default(), Status::Idle { latest: false });
+    }
+
+    #[test]
     fn an_update_under_way_is_left_alone() {
-        assert!(!Status::Idle.busy());
+        assert!(!Status::default().busy());
         assert!(!Status::Available {
             version: "1".into(),
             notes: None

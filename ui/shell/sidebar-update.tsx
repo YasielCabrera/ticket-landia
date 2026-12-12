@@ -378,10 +378,11 @@ function Details(props: {
         </div>
       );
     case "idle": {
-      let status: ReactNode = t("update.about.never");
+      let status: ReactNode = t("update.button.unknown");
       let bad = false;
       if (asked === "checking") status = t("update.about.checking");
-      else if (asked === "current") status = t("update.about.current");
+      else if (asked === "current" || (asked === null && view.latest))
+        status = t("update.about.current");
       else if (asked !== null) {
         status = t("update.about.unreachable", { error: asked.unreachable });
         bad = true;

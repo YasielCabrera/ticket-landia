@@ -27,6 +27,15 @@ describe("Check for updates on Account → About", () => {
     expect(screen.queryByText(t("update.about"))).toBeNull();
   });
 
+  it("says the app is up to date only once a check found nothing newer", async () => {
+    const { bridge, push } = fakeDesktopUpdates(IDLE);
+    render(<AccountAbout api={new FakeIndexApi()} updates={bridge} />);
+    expect(await screen.findByText(t("update.about.unknown"))).toBeTruthy();
+    push({ ...IDLE, latest: true });
+    expect(await screen.findByText(t("update.about.current"))).toBeTruthy();
+    expect(screen.queryByText(t("update.about.unknown"))).toBeNull();
+  });
+
   it("asks the feed and says the app is up to date", async () => {
     const { bridge } = fakeDesktopUpdates(IDLE);
     render(<AccountAbout api={new FakeIndexApi()} updates={bridge} />);

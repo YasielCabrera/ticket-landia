@@ -26,6 +26,7 @@ const IDLE = {
   product: "Issueyard",
   current: "1.0.2",
   state: "idle",
+  latest: false,
 };
 const AVAILABLE = {
   ...IDLE,
@@ -37,8 +38,9 @@ const AVAILABLE = {
 
 /**
  * The shell's updater commands as update.rs answers them: `update_check`
- * moves to `next` or rejects with `fail`, and `update_install` reports a
- * download under way. A view saved in sessionStorage survives a reload.
+ * moves to `next` or rejects with `fail`, and while idle records whether the
+ * app is the latest; `update_install` reports a download under way. A view
+ * saved in sessionStorage survives a reload.
  */
 function shellUpdater(arg: { initial: object; idle: object }) {
   const saved = sessionStorage.getItem("fake-update");
@@ -60,10 +62,15 @@ function shellUpdater(arg: { initial: object; idle: object }) {
         if (command === "update_state") return Promise.resolve(fake.view);
         if (command === "update_check") {
           fake.checks += 1;
-          // Tauri's invoke rejects with the command's error string.
-          // oxlint-disable-next-line typescript/prefer-promise-reject-errors
-          if (fake.fail) return Promise.reject(fake.fail);
+          const idle = (fake.view as { state: string }).state === "idle";
+          if (fake.fail) {
+            if (idle) tell({ ...fake.view, latest: false });
+            // Tauri's invoke rejects with the command's error string.
+            // oxlint-disable-next-line typescript/prefer-promise-reject-errors
+            return Promise.reject(fake.fail);
+          }
           if (fake.next) tell(fake.next);
+          else if (idle) tell({ ...fake.view, latest: true });
           return Promise.resolve(fake.view);
         }
         if (command === "update_install") {
@@ -238,7 +245,7 @@ test("the desktop window's updates", { tag: "@slow" }, async ({ page }) => {
     const check = page
       .getByRole("main")
       .getByRole("button", { name: t("update.about.check") });
-    await expect(page.getByText(t("update.about.never"))).toBeVisible();
+    await expect(page.getByText(t("update.about.unknown"))).toBeVisible();
     await page
       .getByRole("main")
       .screenshot({ path: path.join(SHOTS, "about-idle.png") });
