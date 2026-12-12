@@ -373,9 +373,9 @@ describe("trusted-team mode in the UI", () => {
   });
 });
 
-describe("Workspace → General: leaving and deleting", () => {
+describe("Workspace → General: deleting", () => {
   const general = (
-    role: "owner" | "admin" | "member",
+    role: "owner" | "admin",
     api: FakeIndexApi,
     onGone = () => undefined,
   ) => {
@@ -397,40 +397,6 @@ describe("Workspace → General: leaving and deleting", () => {
     );
     return store.document.header.id;
   };
-
-  // AC 04-13
-  it("leaves after confirmation, tells the home, and names the last owner's refusal", async () => {
-    const api = new FakeIndexApi();
-    const onGone = vi.fn();
-    const id = general("member", api, onGone);
-    expect(
-      screen.queryByRole("button", { name: t("workspace.delete.open") }),
-    ).toBeNull();
-    await userEvent.click(
-      screen.getByRole("button", { name: t("workspace.leave.open") }),
-    );
-    api.failNext("leaveWorkspace", "LAST_OWNER");
-    await userEvent.click(
-      screen.getByRole("button", { name: t("workspace.leave.confirm") }),
-    );
-    expect((await screen.findByRole("alert")).textContent).toContain(
-      errorSentence("LAST_OWNER"),
-    );
-    expect(onGone).not.toHaveBeenCalled();
-    await userEvent.click(
-      screen.getByRole("button", { name: t("workspace.leave.confirm") }),
-    );
-    await waitFor(() => expect(onGone).toHaveBeenCalled());
-    expect(
-      api.calls
-        .map((call) => call.method)
-        .filter((m) => /Workspace|Membership/.test(m)),
-    ).toEqual(["leaveWorkspace", "leaveWorkspace", "removeMembership"]);
-    expect(api.calls.at(-1)).toEqual({
-      method: "removeMembership",
-      input: { workspaceId: id },
-    });
-  });
 
   it("deletes only after the owner types the slug", async () => {
     const api = new FakeIndexApi();
@@ -454,39 +420,19 @@ describe("Workspace → General: leaving and deleting", () => {
     ).toEqual({ workspaceId: id, confirmSlug: "acme" });
   });
 
-  it("offers Delete to owners only", () => {
+  it("offers Delete to owners only, and Leave on Your profile instead", () => {
     general("admin", new FakeIndexApi());
     expect(
       screen.queryByRole("button", { name: t("workspace.delete.open") }),
     ).toBeNull();
+    cleanup();
+    general("owner", new FakeIndexApi());
     expect(
-      screen.getByRole("button", { name: t("workspace.leave.open") }),
+      screen.getByRole("button", { name: t("workspace.delete.open") }),
     ).toBeTruthy();
-  });
-
-  it("disables Leave for the only owner and says why", () => {
-    const store = documentStore<WorkspaceDocument, WorkspaceAction>(
-      Workspace,
-      workspace({ name: "Acme", slug: "acme" }),
-    );
-    render(
-      <WorkspaceProvider data={workspaceData(store.document, "owner")}>
-        <WorkspaceGeneral
-          workspace={store.document}
-          projects={[]}
-          role="owner"
-          lastOwner
-          dispatch={store.dispatch}
-          api={new FakeIndexApi()}
-        />
-      </WorkspaceProvider>,
-    );
     expect(
-      screen.getByRole("button", { name: t("workspace.leave.open") }),
-    ).toHaveProperty("disabled", true);
-    expect(
-      screen.getByText(t("workspace.leave.lastOwner", { name: "Acme" })),
-    ).toBeTruthy();
+      screen.queryByRole("button", { name: t("workspace.leave.open") }),
+    ).toBeNull();
   });
 });
 

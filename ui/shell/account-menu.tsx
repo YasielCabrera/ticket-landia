@@ -3,11 +3,11 @@ import {
   showPHModal,
   useRenownAuth,
 } from "@powerhousedao/reactor-browser";
-import { User } from "lucide-react";
+import { Bell, Bot, CircleUserRound, User } from "lucide-react";
 import type { ReactNode } from "react";
 import { Identicon } from "../components/identicon.js";
 import { useAccount as useAccountDocument } from "../lib/account.js";
-import { useGo } from "../lib/links.js";
+import { AppLink, paths } from "../lib/links.js";
 import { useOptionalWorkspace } from "../lib/workspace-context.js";
 import {
   DropdownMenu,
@@ -73,8 +73,7 @@ export function Avatar(props: {
 export function AccountMenu(props: { trigger: ReactNode }) {
   const account = useAccount();
   const { openProfile } = useRenownAuth();
-  const workspace = useOptionalWorkspace();
-  const go = useGo();
+  const slug = useOptionalWorkspace()?.slug;
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>{props.trigger}</DropdownMenuTrigger>
@@ -91,14 +90,7 @@ export function AccountMenu(props: { trigger: ReactNode }) {
                 </span>
               )}
             </DropdownMenuLabel>
-            <DropdownMenuSeparator />
-            {workspace && (
-              <DropdownMenuItem
-                onSelect={() => go(`/${workspace.slug}/settings/preferences`)}
-              >
-                {t("account.profileSettings")}
-              </DropdownMenuItem>
-            )}
+            {slug && <AccountSettingsItems slug={slug} />}
             <DropdownMenuItem
               onSelect={() =>
                 void navigator.clipboard.writeText(account.address)
@@ -129,5 +121,29 @@ export function AccountMenu(props: { trigger: ReactNode }) {
         )}
       </DropdownMenuContent>
     </DropdownMenu>
+  );
+}
+
+const ACCOUNT_ITEMS = [
+  ["preferences", CircleUserRound, "account.settings"],
+  ["notifications", Bell, "account.notifications"],
+  ["my-agents", Bot, "account.agents"],
+] as const;
+
+/** The account door's pages (12 §4.1), under the open workspace's URL. */
+function AccountSettingsItems(props: { slug: string }) {
+  return (
+    <>
+      <DropdownMenuSeparator />
+      {ACCOUNT_ITEMS.map(([section, Icon, label]) => (
+        <DropdownMenuItem key={section} asChild>
+          <AppLink href={paths.workspaceSettings(props.slug, section)}>
+            <Icon aria-hidden />
+            {t(label)}
+          </AppLink>
+        </DropdownMenuItem>
+      ))}
+      <DropdownMenuSeparator />
+    </>
   );
 }

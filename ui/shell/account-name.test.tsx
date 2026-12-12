@@ -141,7 +141,7 @@ describe("the account row and menu", () => {
       screen.getByRole("menuitem", { name: t("account.copyAddress") }),
     ).toBeTruthy();
     await userEvent.click(
-      screen.getByRole("menuitem", { name: t("account.profileSettings") }),
+      screen.getByRole("menuitem", { name: t("account.settings") }),
     );
     await waitFor(() =>
       expect(router.state.location.pathname).toBe("/acme/settings/preferences"),

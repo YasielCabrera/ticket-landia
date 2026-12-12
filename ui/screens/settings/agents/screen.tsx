@@ -52,6 +52,7 @@ export function AgentsSettings(props: AgentsSettingsProps) {
 
   return (
     <SettingsPage
+      scope="workspace"
       title={t("settings.agents")}
       description={t("settings.agents.description")}
     >

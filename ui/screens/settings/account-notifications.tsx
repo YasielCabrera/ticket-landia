@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { Switch } from "../../components/ui/switch.js";
 import { useAccountPreferences } from "../../lib/account.js";
+import { AppLink, paths } from "../../lib/links.js";
+import { useOptionalWorkspace } from "../../lib/workspace-context.js";
 import { t } from "../../strings/index.js";
 import { NOTIFICATION_TYPE_KEYS } from "../inbox/types.js";
 import {
@@ -14,9 +16,14 @@ import {
 import type { NotificationType } from "../inbox/api.js";
 import { SettingsGroup, SettingsPage, SettingsRow } from "./layout.js";
 
-/** Account → Desktop notifications (11 "Desktop notifications"): the device switch and the per-type toggles. */
-export function DesktopNotifications() {
+/**
+ * Account → Notifications (11 "Desktop notifications"): this computer's
+ * switch, the per-type toggles that follow the account, and where each
+ * workspace's auto-watch is.
+ */
+export function AccountNotifications() {
   const { preferences, set } = useAccountPreferences();
+  const workspace = useOptionalWorkspace();
   const [on, setOn] = useState(deviceEnabled());
   const [perm, setPerm] = useState(permission());
   const chosen = (preferences["notifications.desktop.types"] as
@@ -35,10 +42,11 @@ export function DesktopNotifications() {
   };
   return (
     <SettingsPage
-      title={t("settings.desktopNotifications")}
-      description={t("settings.desktop.description")}
+      title={t("settings.notifications")}
+      description={t("settings.notifications.description")}
+      scope="account"
     >
-      <SettingsGroup title={t("settings.desktop.device")}>
+      <SettingsGroup title={t("settings.desktop.device.title")} scope="device">
         <SettingsRow
           label={t("settings.desktop.device")}
           description={t(
@@ -84,6 +92,19 @@ export function DesktopNotifications() {
           </SettingsRow>
         ))}
       </SettingsGroup>
+      {workspace && (
+        <p className="text-xs text-muted-foreground">
+          {t("settings.notifications.autoWatch.elsewhere")}{" "}
+          <AppLink
+            href={paths.workspaceSettings(workspace.slug, "profile")}
+            className="text-foreground underline-offset-4 hover:underline"
+          >
+            {t("settings.notifications.autoWatch.link", {
+              name: workspace.workspace.state.global.name,
+            })}
+          </AppLink>
+        </p>
+      )}
     </SettingsPage>
   );
 }

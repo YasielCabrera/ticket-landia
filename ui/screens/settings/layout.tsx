@@ -1,9 +1,51 @@
-import { Check, LoaderCircle, TriangleAlert } from "lucide-react";
+import {
+  BuildingComplex,
+  Check,
+  CircleUserRound,
+  Laptop,
+  LoaderCircle,
+  TriangleAlert,
+  User,
+  type LucideIcon,
+} from "lucide-react";
 import { useCallback, useRef, useState, type ReactNode } from "react";
 import { Button } from "../../components/ui/button.js";
 import { errorCodeOf, errorSentence } from "../../lib/errors.js";
 import { cn } from "../../lib/utils.js";
-import { t } from "../../strings/index.js";
+import { useOptionalWorkspace } from "../../lib/workspace-context.js";
+import { t, type MessageKey } from "../../strings/index.js";
+
+/** Whom a setting affects: everyone in the workspace, you there, you everywhere, or this computer. */
+export type SettingsScope = "workspace" | "member" | "account" | "device";
+
+const SCOPES: Record<SettingsScope, [LucideIcon, MessageKey]> = {
+  workspace: [BuildingComplex, "settings.scope.workspace"],
+  member: [User, "settings.scope.member"],
+  account: [CircleUserRound, "settings.scope.account"],
+  device: [Laptop, "settings.scope.device"],
+};
+
+/** The outline chip that says whom a page's, or a group's, settings affect. */
+export function ScopeChip(props: { scope: SettingsScope; inline?: boolean }) {
+  const name =
+    useOptionalWorkspace()?.workspace.state.global.name ??
+    t("settings.scope.thisWorkspace");
+  const [Icon, text] = SCOPES[props.scope];
+  return (
+    <span
+      data-slot="scope-chip"
+      className={cn(
+        "inline-flex max-w-full shrink-0 items-center self-start rounded-md border bg-background font-medium text-muted-foreground",
+        props.inline
+          ? "h-5 gap-1 px-1.5 text-[11px]"
+          : "mb-1 h-[22px] gap-1.5 px-2 text-xs",
+      )}
+    >
+      <Icon aria-hidden className={props.inline ? "size-3" : "size-3.5"} />
+      <span className="truncate">{t(text, { name })}</span>
+    </span>
+  );
+}
 
 export type SaveState =
   | { kind: "idle" }
@@ -49,6 +91,8 @@ export function useSaveState() {
 export function SettingsPage(props: {
   title: string;
   description: string;
+  /** Whom the page's settings affect; project settings pages have none. */
+  scope?: SettingsScope;
   save?: SaveState;
   action?: ReactNode;
   /** Above the title: the About page's courtyard. */
@@ -63,6 +107,7 @@ export function SettingsPage(props: {
       {props.banner}
       <header className="mb-10 flex items-start gap-4">
         <div className="flex min-w-0 flex-1 flex-col gap-1">
+          {props.scope && <ScopeChip scope={props.scope} />}
           <h1 className="text-2xl font-semibold tracking-tight">
             {props.title}
           </h1>
@@ -108,10 +153,15 @@ function SaveNote(props: { state: SaveState }) {
   );
 }
 
-/** A group: a heading, an optional line, rows; a hairline above every group but the first. */
+/**
+ * A group: a heading, an optional line, rows; a hairline above every group
+ * but the first. `scope` marks a group whose settings reach further or less
+ * far than its page's.
+ */
 export function SettingsGroup(props: {
   title: string;
   description?: string;
+  scope?: SettingsScope;
   action?: ReactNode;
   danger?: boolean;
   children: ReactNode;
@@ -120,14 +170,17 @@ export function SettingsGroup(props: {
     <section className="flex flex-col border-t pt-10 first:border-t-0 first:pt-0">
       <div className="mb-2 flex flex-wrap items-center gap-x-4 gap-y-3">
         <div className="flex min-w-0 flex-1 basis-64 flex-col gap-0.5">
-          <h2
-            className={cn(
-              "text-sm font-medium",
-              props.danger && "text-destructive-text",
-            )}
-          >
-            {props.title}
-          </h2>
+          <div className="flex flex-wrap items-center gap-2">
+            <h2
+              className={cn(
+                "text-sm font-medium",
+                props.danger && "text-destructive-text",
+              )}
+            >
+              {props.title}
+            </h2>
+            {props.scope && <ScopeChip scope={props.scope} inline />}
+          </div>
           {props.description && (
             <p className="text-xs text-muted-foreground">{props.description}</p>
           )}

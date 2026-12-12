@@ -97,7 +97,9 @@ const ROUTES: [string, BreadcrumbSource | undefined][] = [
   ["$workspace/all/view/$viewId", AllIssuesCrumbs],
   ["$workspace/issue/$issueKey", IssueCrumbs],
   ["$workspace/settings/members", workspaceSettingsCrumbs("members")],
+  ["$workspace/settings/profile", workspaceSettingsCrumbs("profile")],
   ["$workspace/settings/preferences", workspaceSettingsCrumbs("preferences")],
+  ["$workspace/settings/backup", workspaceSettingsCrumbs("backup")],
   ["$workspace/$projectKey/settings/labels", projectSettingsCrumbs("labels")],
   ["$workspace/inbox", undefined],
 ];
@@ -223,17 +225,29 @@ describe("the header breadcrumb", () => {
     expect((await trail()).querySelector("[data-provisional]")).toBeNull();
   });
 
-  it("shows Settings › page on workspace and account settings", async () => {
+  it("shows Settings › page in the workspace door, Account › page in the account door", async () => {
     renderAt("/acme/settings/members");
     expect(await readTrail()).toEqual([
       "Settings </acme/settings/general>",
       "Members",
     ]);
     cleanup();
-    renderAt("/acme/settings/preferences");
+    renderAt("/acme/settings/profile");
     expect(await readTrail()).toEqual([
       "Settings </acme/settings/general>",
-      "Profile and preferences",
+      t("settings.profile"),
+    ]);
+    cleanup();
+    renderAt("/acme/settings/preferences");
+    expect(await readTrail()).toEqual([
+      "Account </acme/settings/preferences>",
+      t("settings.preferences"),
+    ]);
+    cleanup();
+    renderAt("/acme/settings/backup");
+    expect(await readTrail()).toEqual([
+      "Account </acme/settings/preferences>",
+      t("settings.backup"),
     ]);
   });
 

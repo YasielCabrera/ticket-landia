@@ -108,6 +108,7 @@ export function WorkspaceGitHub(props: {
   };
   return (
     <SettingsPage
+      scope="workspace"
       title={t("settings.github")}
       description={t("github.settings.description")}
       action={

@@ -17,25 +17,27 @@ import { SettingsGroup, SettingsRow } from "./layout.js";
 
 type Exit = "leave" | "delete";
 
-/**
- * Workspace → General: Leave for everyone, Delete for owners after typing the
- * slug (04 "Leaving a workspace", "Deleting a workspace"). `onGone` runs once
- * the owner has answered, to leave the workspace's screens.
- */
-export function WorkspaceExit(props: {
+type ExitProps = {
   api: IndexApi | undefined;
   workspaceId: string;
   name: string;
   slug: string;
   role: Role | null;
-  /** The caller is the only owner, whom the index won't let go (`LAST_OWNER`). */
-  lastOwner?: boolean;
+  /** Runs once the owner has answered, to leave the workspace's screens. */
   onGone?: () => void;
-}) {
-  const [open, setOpen] = useState<Exit>();
+};
+
+/**
+ * Your profile → Leave workspace (04 "Leaving a workspace"), for everyone
+ * but the only owner, whom the index won't let go (`LAST_OWNER`).
+ */
+export function LeaveWorkspaceGroup(
+  props: ExitProps & { lastOwner?: boolean },
+) {
+  const [open, setOpen] = useState(false);
   if (!props.api || !props.role) return null;
   return (
-    <SettingsGroup title={t("workspace.leave.title")}>
+    <SettingsGroup title={t("workspace.leave.title")} danger>
       <SettingsRow
         label={t("workspace.leave.title")}
         description={t(
@@ -49,34 +51,43 @@ export function WorkspaceExit(props: {
           variant="outline"
           size="sm"
           disabled={props.lastOwner}
-          onClick={() => setOpen("leave")}
+          onClick={() => setOpen(true)}
         >
           {t("workspace.leave.open")}
         </Button>
       </SettingsRow>
-      {atLeast(props.role, "owner") && (
-        <SettingsRow
-          label={t("workspace.delete.title")}
-          description={t("workspace.delete.description", { name: props.name })}
-        >
-          <Button
-            variant="destructive"
-            size="sm"
-            onClick={() => setOpen("delete")}
-          >
-            {t("workspace.delete.open")}
-          </Button>
-        </SettingsRow>
-      )}
       {open && (
         <ExitDialog
-          kind={open}
+          kind="leave"
+          {...props}
           api={props.api}
-          workspaceId={props.workspaceId}
-          name={props.name}
-          slug={props.slug}
-          onClose={() => setOpen(undefined)}
-          onGone={props.onGone}
+          onClose={() => setOpen(false)}
+        />
+      )}
+    </SettingsGroup>
+  );
+}
+
+/** General → Delete workspace (04 "Deleting a workspace"), for owners, after typing the slug. */
+export function DeleteWorkspaceGroup(props: ExitProps) {
+  const [open, setOpen] = useState(false);
+  if (!props.api || !atLeast(props.role, "owner")) return null;
+  return (
+    <SettingsGroup title={t("workspace.delete.title")} danger>
+      <SettingsRow
+        label={t("workspace.delete.title")}
+        description={t("workspace.delete.description", { name: props.name })}
+      >
+        <Button variant="destructive" size="sm" onClick={() => setOpen(true)}>
+          {t("workspace.delete.open")}
+        </Button>
+      </SettingsRow>
+      {open && (
+        <ExitDialog
+          kind="delete"
+          {...props}
+          api={props.api}
+          onClose={() => setOpen(false)}
         />
       )}
     </SettingsGroup>

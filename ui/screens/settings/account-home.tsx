@@ -1,9 +1,5 @@
-import {
-  ambientRenownTokenProvider,
-  useDefaultDrivesUrl,
-} from "@powerhousedao/reactor-browser";
 import { LoaderCircle } from "lucide-react";
-import { useCallback, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import { Button } from "../../components/ui/button.js";
 import {
   Dialog,
@@ -15,54 +11,23 @@ import {
 } from "../../components/ui/dialog.js";
 import { Input } from "../../components/ui/input.js";
 import { Label } from "../../components/ui/label.js";
-import { useAccount, type AccountMembership } from "../../lib/account.js";
+import type { AccountMembership } from "../../lib/account.js";
 import {
   changeHome,
   HomeTooNewError,
   type ChangeHomeResult,
 } from "../../lib/change-home.js";
-import { localSwitchboardOrigin } from "../../lib/first-run.js";
 import { chooseHome, isHomeUrl, sameHome } from "../../lib/home-store.js";
 import { errorSentence } from "../../lib/errors.js";
-import {
-  errorCode,
-  graphqlIndexApi,
-  type IndexApi,
-} from "../../lib/index-api.js";
+import { errorCode, type IndexApi } from "../../lib/index-api.js";
 import { t } from "../../strings/index.js";
-import { SettingsGroup, SettingsPage, SettingsRow } from "./layout.js";
-
-export function AccountHomeRoute() {
-  const account = useAccount();
-  const localOrigin = localSwitchboardOrigin(useDefaultDrivesUrl());
-  const apiFor = useCallback(
-    (url: string) =>
-      graphqlIndexApi({
-        origin: new URL(url).origin,
-        token: ambientRenownTokenProvider,
-      }),
-    [],
-  );
-  if (account.status !== "ready" || !account.homeUrl) {
-    return <AccountHome homeUrl={null} />;
-  }
-  return (
-    <AccountHome
-      homeUrl={account.homeUrl}
-      preferences={account.preferences}
-      memberships={account.memberships}
-      localOrigin={localOrigin}
-      apiFor={apiFor}
-    />
-  );
-}
+import { SettingsGroup, SettingsRow } from "./layout.js";
 
 /**
- * Account → Home (04 "Changing home", 12 §5.9): where the account lives,
- * **Change home**, and a way to point this device at a home by hand when
- * the old one can't tell it.
+ * Devices & home → Home (04 "Changing home", 12 §5.9): where the account
+ * lives, and **Change home**.
  */
-export function AccountHome(props: {
+export function HomeGroup(props: {
   homeUrl: string | null;
   preferences?: Record<string, unknown>;
   memberships?: readonly AccountMembership[];
@@ -76,47 +41,41 @@ export function AccountHome(props: {
     props.localOrigin !== undefined &&
     sameHome(props.homeUrl, props.localOrigin);
   return (
-    <SettingsPage
-      title={t("settings.home")}
-      description={t("home.description")}
-    >
-      <SettingsGroup title={t("settings.home")}>
-        <SettingsRow stacked label={t("home.current")}>
-          <p className="text-sm wrap-anywhere">
-            {solo || !props.homeUrl ? t("home.thisDeviceOnly") : props.homeUrl}
-          </p>
-        </SettingsRow>
-        <div className="py-4">
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={!props.homeUrl || !props.apiFor}
-            onClick={() => setDialog(true)}
-          >
-            {t("home.change")}
-          </Button>
+    <SettingsGroup title={t("home.title")} description={t("home.description")}>
+      <SettingsRow stacked label={t("home.current")}>
+        <p className="text-sm wrap-anywhere">
+          {solo || !props.homeUrl ? t("home.thisDeviceOnly") : props.homeUrl}
+        </p>
+      </SettingsRow>
+      <div className="py-4">
+        <Button
+          variant="outline"
+          size="sm"
+          disabled={!props.homeUrl || !props.apiFor}
+          onClick={() => setDialog(true)}
+        >
+          {t("home.change")}
+        </Button>
+      </div>
+      {result && (
+        <div role="status" className="flex flex-col gap-1 py-2 text-sm">
+          <p>{t("home.change.done", { url: result.account.homeUrl })}</p>
+          {!result.oldHomeNotified && (
+            <p className="text-muted-foreground">
+              {t("home.change.oldUnreachable")}
+            </p>
+          )}
+          {result.unreachableOwners.length > 0 && (
+            <p className="text-muted-foreground">
+              {t("home.change.ownersUnreached", {
+                hosts: result.unreachableOwners
+                  .map((origin) => new URL(origin).host)
+                  .join(", "),
+              })}
+            </p>
+          )}
         </div>
-        {result && (
-          <div role="status" className="flex flex-col gap-1 py-2 text-sm">
-            <p>{t("home.change.done", { url: result.account.homeUrl })}</p>
-            {!result.oldHomeNotified && (
-              <p className="text-muted-foreground">
-                {t("home.change.oldUnreachable")}
-              </p>
-            )}
-            {result.unreachableOwners.length > 0 && (
-              <p className="text-muted-foreground">
-                {t("home.change.ownersUnreached", {
-                  hosts: result.unreachableOwners
-                    .map((origin) => new URL(origin).host)
-                    .join(", "),
-                })}
-              </p>
-            )}
-          </div>
-        )}
-      </SettingsGroup>
-      <PointHere />
+      )}
       {dialog && props.homeUrl && props.apiFor && (
         <ChangeHomeDialog
           homeUrl={props.homeUrl}
@@ -128,11 +87,12 @@ export function AccountHome(props: {
           onDone={setResult}
         />
       )}
-    </SettingsPage>
+    </SettingsGroup>
   );
 }
 
-function PointHere() {
+/** A way to point this computer at a home by hand, when the old one can't tell it. */
+export function PointHereGroup() {
   const [url, setUrl] = useState("");
   const [done, setDone] = useState<string>();
   const valid = isHomeUrl(url);
@@ -140,6 +100,7 @@ function PointHere() {
     <SettingsGroup
       title={t("home.pointHere.title")}
       description={t("home.pointHere.body")}
+      scope="device"
     >
       <form
         className="flex gap-2 py-4"

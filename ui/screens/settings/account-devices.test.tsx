@@ -53,6 +53,30 @@ function world() {
   };
 }
 
+describe("Account → Devices & home", () => {
+  it("shows the home, the devices and this computer's own home on one page", () => {
+    render(
+      <AccountDevices
+        devices={[device("a")]}
+        homeUrl={HOME}
+        memberships={[]}
+      />,
+    );
+    expect(
+      screen.getByRole("heading", { level: 1, name: t("settings.devices") }),
+    ).toBeTruthy();
+    expect(screen.getByText(t("settings.scope.account"))).toBeTruthy();
+    expect(screen.getByText(HOME)).toBeTruthy();
+    expect(screen.getByRole("button", { name: t("home.change") })).toBeTruthy();
+    expect(
+      screen.getByRole("button", { name: t("devices.signOut") }),
+    ).toBeTruthy();
+    expect(
+      screen.getByRole("heading", { name: t("home.pointHere.title") }),
+    ).toBeTruthy();
+  });
+});
+
 describe("Settings → Devices", () => {
   it("lists the devices, signed-out ones without the button", () => {
     const { apiFor } = world();

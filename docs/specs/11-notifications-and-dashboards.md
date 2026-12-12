@@ -67,8 +67,8 @@ Because auto-watch is computed, changing the workspace default or a member's own
 
 Personal auto-watch is per workspace (P37). It is the one per-person setting that isn't in `account.preferences`, because the notifier runs on the workspace's owner and can't read an account document:
 
-- Workspace settings → Notifications has **Auto-watch** for the signed-in member: Workspace default, Always, Never (`MemberProfile.autoWatch` = null, `true`, `false`). The `setAutoWatch` mutation writes it through the bot ([18](18-index-api.md#administrative-mutations)), so the control needs a connection to the owner.
-- Admins set the workspace default on the same page (`SET_WORKSPACE_SETTINGS`).
+- Workspace settings → Your profile has **Auto-watch** for the signed-in member: Workspace default, Always, Never (`MemberProfile.autoWatch` = null, `true`, `false`). The `setAutoWatch` mutation writes it through the bot ([18](18-index-api.md#administrative-mutations)), so the control needs a connection to the owner.
+- Owners and admins set the workspace default under Workspace settings → General → Member defaults (`SET_WORKSPACE_SETTINGS`).
 - A member of two workspaces has one setting in each.
 
 ### Mentions
@@ -194,7 +194,7 @@ Neither shows anything while the app isn't running; background delivery is Later
 - **Bursts:** more than 3 items within 10 seconds become one notification, "5 new notifications in Acme".
 - **Content:** title "IY-42 · Fix login redirect"; body is the inbox line, plus the first 100 characters of the comment for `commented` and `mentioned`.
 - **Click:** focuses the app and opens `/$workspace/inbox?item=<id>`, which selects the item and marks it read. A burst notification opens `/$workspace/inbox`.
-- **Permission:** never asked on load. It is asked when the user turns on **Desktop notifications** in Account settings → Desktop notifications, or clicks **Turn on** in a one-time inbox banner ("Get desktop notifications for mentions and assignments?" with Turn on and Not now; dismissal is saved in `notifications.desktopPrompt`). If the browser or OS denies it, the setting says it is blocked and how to allow it. In the desktop app the app itself needs no permission, so the switch and **Turn on** always work, and the setting says to allow Issueyard in the system's notification settings if none appear; the app never asks again on its own.
+- **Permission:** never asked on load. It is asked when the user turns on **Desktop notifications** in Account settings → Notifications, or clicks **Turn on** in a one-time inbox banner ("Get desktop notifications for mentions and assignments?" with Turn on and Not now; dismissal is saved in `notifications.desktopPrompt`). If the browser or OS denies it, the setting says it is blocked and how to allow it. In the desktop app the app itself needs no permission, so the switch and **Turn on** always work, and the setting says to allow Issueyard in the system's notification settings if none appear; the app never asks again on its own.
 - **Settings:** the on/off switch is per device (local storage), because permission is per device. Per-type toggles are per person and account-wide, in `account.preferences` (`notifications.desktop.types`). Auto-watch is not on this page: it is per workspace ([Watchers and auto-watch](#watchers-and-auto-watch)).
 
 | On by default | Off by default |

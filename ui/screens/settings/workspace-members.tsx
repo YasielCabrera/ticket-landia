@@ -100,6 +100,7 @@ export function WorkspaceMembers(props: {
   const workspaceId = props.workspace.header.id;
   return (
     <SettingsPage
+      scope="workspace"
       title={t("settings.members")}
       description={t("settings.workspace.members.description")}
       save={state}

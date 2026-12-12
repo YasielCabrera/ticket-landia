@@ -1,6 +1,6 @@
-import { useDispatch } from "../../lib/reactor.js";
-import { Workspace } from "document-models/workspace";
+import { useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
+import { CommitInput } from "../../components/commit-input.js";
 import {
   Select,
   SelectContent,
@@ -8,15 +8,14 @@ import {
   SelectTrigger,
   SelectValue,
 } from "../../components/ui/select.js";
-import { Switch } from "../../components/ui/switch.js";
-import { at, dispatchAsync, type Dispatch } from "../../lib/dispatch.js";
+import type { IndexApi } from "../../lib/index-api.js";
+import { useIndexApi } from "../../lib/use-index-api.js";
+import { useWorkspace } from "../../lib/workspace-context.js";
 import {
-  atLeast,
+  isLastOwner,
   type Role,
-  type WorkspaceAction,
   type WorkspaceDocument,
 } from "../../lib/workspace.js";
-import { useWorkspace } from "../../lib/workspace-context.js";
 import { t } from "../../strings/index.js";
 import { useInboxApi, type InboxApi } from "../inbox/api.js";
 import {
@@ -25,6 +24,7 @@ import {
   SettingsRow,
   useSaveState,
 } from "./layout.js";
+import { LeaveWorkspaceGroup } from "./workspace-exit.js";
 
 type Choice = "default" | "always" | "never";
 const toChoice = (value: boolean | null | undefined): Choice =>
@@ -32,17 +32,18 @@ const toChoice = (value: boolean | null | undefined): Choice =>
 const fromChoice = (choice: Choice) =>
   choice === "always" ? true : choice === "never" ? false : null;
 
-export function WorkspaceNotificationsRoute() {
-  const { workspace, role, me } = useWorkspace();
-  const [, dispatch] = useDispatch(workspace);
-  const api = useInboxApi();
+export function WorkspaceProfileRoute() {
+  const { workspace, role, roleFor, me } = useWorkspace();
+  const navigate = useNavigate();
   return (
-    <WorkspaceNotifications
+    <WorkspaceProfile
       workspace={workspace}
       role={role}
       me={me}
-      dispatch={dispatch}
-      api={api}
+      lastOwner={isLastOwner(workspace.state.global.members, roleFor, me)}
+      index={useIndexApi()}
+      inbox={useInboxApi()}
+      onGone={() => void navigate({ to: "/" })}
     />
   );
 }
@@ -60,13 +61,14 @@ export function useOwnerReachable(
   useEffect(() => {
     if (!api) return;
     let current = true;
-    const probe = () =>
-      api.count(workspaceId).then(
+    const probe = () => {
+      void api.count(workspaceId).then(
         () => current && setReachable(true),
         () => current && setReachable(false),
       );
+    };
     const down = () => setReachable(false);
-    void probe();
+    probe();
     window.addEventListener("online", probe);
     window.addEventListener("offline", down);
     return () => {
@@ -79,29 +81,54 @@ export function useOwnerReachable(
 }
 
 /**
- * Workspace → Notifications (11 "Watchers and auto-watch", 12 §5.9): the
- * member's Auto-watch, which needs the workspace's owner, and for admins the
- * workspace default.
+ * Your profile in a workspace (12 §5.9): the handle there (setHandle on the
+ * owner), the member's Auto-watch (11 "Watchers and auto-watch"), which
+ * needs the workspace's owner, and leaving the workspace (04 "Leaving a
+ * workspace").
  */
-export function WorkspaceNotifications(props: {
+export function WorkspaceProfile(props: {
   workspace: WorkspaceDocument;
   role: Role | null;
   me: string | undefined;
-  dispatch: Dispatch<WorkspaceAction>;
-  api: InboxApi | undefined;
+  /** The caller is the workspace's only owner. */
+  lastOwner?: boolean;
+  index: IndexApi | undefined;
+  inbox: InboxApi | undefined;
+  onGone?: () => void;
 }) {
   const { save, state } = useSaveState();
-  const reachable = useOwnerReachable(props.api, props.workspace.header.id);
+  const workspaceId = props.workspace.header.id;
+  const reachable = useOwnerReachable(props.inbox, workspaceId);
   const ws = props.workspace.state.global;
   const own = ws.members.find((m) => m.address.toLowerCase() === props.me);
-  const canDefault = atLeast(props.role, "admin");
+  const { index, inbox } = props;
   return (
     <SettingsPage
-      title={t("settings.notifications")}
-      description={t("settings.notifications.description")}
+      title={t("settings.profile.title", { name: ws.name })}
+      description={t("settings.profile.description", { name: ws.name })}
+      scope="member"
       save={state}
     >
-      <SettingsGroup title={t("settings.notifications.autoWatch")}>
+      <SettingsGroup title={t("settings.profile.group")}>
+        <SettingsRow
+          label={t("settings.profile.handle")}
+          description={t("settings.profile.handle.description", {
+            name: ws.name,
+          })}
+          htmlFor="handle"
+        >
+          <CommitInput
+            id="handle"
+            value={own?.handle ?? ""}
+            disabled={!index}
+            maxLength={39}
+            onCommit={(handle) =>
+              void save(() => index!.setHandle({ workspaceId, handle }))
+            }
+          />
+        </SettingsRow>
+      </SettingsGroup>
+      <SettingsGroup title={t("settings.profile.notifications")}>
         <SettingsRow
           label={t("settings.notifications.autoWatch")}
           description={
@@ -115,10 +142,7 @@ export function WorkspaceNotifications(props: {
             value={toChoice(own?.autoWatch)}
             onValueChange={(value) =>
               void save(() =>
-                props.api!.setAutoWatch(
-                  props.workspace.header.id,
-                  fromChoice(value as Choice),
-                ),
+                inbox!.setAutoWatch(workspaceId, fromChoice(value as Choice)),
               )
             }
           >
@@ -138,32 +162,16 @@ export function WorkspaceNotifications(props: {
             </SelectContent>
           </Select>
         </SettingsRow>
-        {canDefault && (
-          <SettingsRow
-            label={t("settings.notifications.workspaceDefault")}
-            description={t(
-              "settings.notifications.workspaceDefault.description",
-            )}
-          >
-            <Switch
-              aria-label={t("settings.notifications.workspaceDefault")}
-              checked={ws.settings.autoWatch}
-              onCheckedChange={(autoWatch) =>
-                void save(() =>
-                  dispatchAsync(
-                    props.dispatch,
-                    Workspace.actions.setWorkspaceSettings({
-                      defaultProjectId: ws.settings.defaultProjectId,
-                      autoWatch,
-                      at: at(),
-                    }),
-                  ),
-                )
-              }
-            />
-          </SettingsRow>
-        )}
       </SettingsGroup>
+      <LeaveWorkspaceGroup
+        api={index}
+        workspaceId={workspaceId}
+        name={ws.name}
+        slug={ws.slug}
+        role={props.role}
+        lastOwner={props.lastOwner}
+        onGone={props.onGone}
+      />
     </SettingsPage>
   );
 }

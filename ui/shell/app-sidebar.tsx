@@ -27,6 +27,7 @@ import { t } from "../strings/index.js";
 import { AccountMenu, Avatar, useAccount } from "./account-menu.js";
 import {
   SettingsNav,
+  settingsRowActive,
   useSettingsLocation,
 } from "../screens/settings/settings-nav.js";
 import { useOptionalWorkspace } from "../lib/workspace-context.js";
@@ -122,7 +123,7 @@ function NavSkeleton() {
 function Footer() {
   const account = useAccount();
   const workspace = useOptionalWorkspace();
-  const inSettings = useSettingsLocation() !== null;
+  const inSettings = settingsRowActive(useSettingsLocation());
   return (
     <>
       <SidebarMenu>

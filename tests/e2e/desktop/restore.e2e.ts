@@ -48,14 +48,12 @@ test(
       };
     });
 
-    const about = "/acme/settings/about";
-    await page.goto(about);
-    await page
-      .getByRole("button", { name: t("settings.account.about.backup.now") })
-      .click();
+    const backupPage = "/acme/settings/backup";
+    await page.goto(backupPage);
+    await page.getByRole("button", { name: t("settings.backup.now") }).click();
     await page
       .getByRole("button", {
-        name: t("settings.account.about.backup.confirm.choose"),
+        name: t("settings.backup.confirm.choose"),
       })
       .click();
     await expect.poll(() => readdirSync(backups).length).toBe(1);
@@ -69,21 +67,21 @@ test(
       timeout: 30_000,
     });
 
-    await page.goto(about);
+    await page.goto(backupPage);
     await page
-      .getByRole("list", { name: t("settings.account.about.restore.list") })
+      .getByRole("list", { name: t("settings.restore.list") })
       .getByRole("listitem")
       .filter({ hasText: backup })
       .getByRole("button")
       .click();
     await page
       .getByRole("button", {
-        name: t("settings.account.about.restore.confirm.submit"),
+        name: t("settings.restore.confirm.submit"),
       })
       .click();
-    await expect(
-      page.getByText(t("settings.account.about.restore.last")),
-    ).toBeVisible({ timeout: 120_000 });
+    await expect(page.getByText(t("settings.restore.last"))).toBeVisible({
+      timeout: 120_000,
+    });
     await restarting;
 
     // The window is back on the restored Switchboard. Without the reset it

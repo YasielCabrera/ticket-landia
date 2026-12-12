@@ -165,6 +165,7 @@ export function WorkspaceInvites(props: {
 
   return (
     <SettingsPage
+      scope="workspace"
       title={t("settings.invites")}
       description={t("invites.settings.description")}
       action={

@@ -13,15 +13,11 @@ afterEach(cleanup);
 function show(rename = vi.fn(() => Promise.resolve())) {
   render(
     <AccountPreferences
-      workspaceId="ws-1"
-      workspaceName="Acme"
       address={ALICE}
       displayName="Alice Liddell"
-      handle="alice"
       preferences={{}}
       preferencesReady
       setPreference={() => Promise.resolve()}
-      api={undefined}
       rename={rename}
     />,
   );
@@ -47,11 +43,8 @@ describe("Account → Profile", () => {
     expect(rename).toHaveBeenCalledWith("Alice L.");
     expect(await screen.findByText(t("settings.saved"))).toBeTruthy();
 
-    expect(
-      screen.getByLabelText(
-        t("settings.account.handle", { workspace: "Acme" }),
-      ),
-    ).toHaveProperty("value", "alice");
+    // The handle is per workspace, on Your profile, not here.
+    expect(screen.queryByLabelText(t("settings.profile.handle"))).toBeNull();
     expect(screen.getByText("0xa11c…0001")).toBeTruthy();
     await userEvent.click(
       screen.getByRole("button", { name: t("settings.account.wallet.copy") }),

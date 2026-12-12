@@ -43,6 +43,7 @@ export function WorkspaceProjects(props: {
   );
   return (
     <SettingsPage
+      scope="workspace"
       title={t("settings.projects")}
       description={t("settings.workspace.projects.description")}
       action={

@@ -13,15 +13,19 @@ import { useOptionalWorkspace } from "../lib/workspace-context.js";
 import { findIssue, type ProjectDocument } from "../lib/workspace.js";
 import {
   ACCOUNT_SECTIONS,
+  DEVICE_SECTIONS,
+  MEMBER_SECTIONS,
   PROJECT_SECTIONS,
+  settingsDoor,
   WORKSPACE_SECTIONS,
+  type SettingsSection,
 } from "../screens/settings/settings-nav.js";
 import { planBySegment, plansOfIssue } from "../screens/plan/documents.js";
 import { planPathSegment, planRef } from "../screens/plan/model.js";
 import { keyOf } from "../screens/issue/scope.js";
 import { ancestorsOf } from "../screens/issue/tree.js";
 import { savedViewOf } from "../screens/views/model/view-state.js";
-import { t, type MessageKey } from "../strings/index.js";
+import { t } from "../strings/index.js";
 import { Crumbs, type BreadcrumbSource, type Segment } from "./breadcrumb.js";
 
 type Params = Record<string, string>;
@@ -234,28 +238,42 @@ function CurrentKey(props: { issueKey: string; provisional: boolean }) {
   );
 }
 
-const sectionLabel = (
-  sections: [string, MessageKey][],
-  section: string | undefined,
-) => sections.find(([s]) => s === section)?.[1];
+const sectionLabel = (sections: SettingsSection[], section: string) =>
+  sections.find((each) => each.section === section)?.label;
 
-/** `Settings › Members`, also for the account pages that live under workspace settings. */
+/**
+ * `Settings › Members` on a page of the workspace door, `Account ›
+ * Preferences` on one of the account door; both live under the workspace's
+ * URL.
+ */
 export function workspaceSettingsCrumbs(section: string): BreadcrumbSource {
+  const account = settingsDoor(section) === "account";
   const Source: BreadcrumbSource = () => {
     const data = useOptionalWorkspace();
     const label = sectionLabel(
-      [...WORKSPACE_SECTIONS, ...ACCOUNT_SECTIONS],
+      [
+        ...WORKSPACE_SECTIONS,
+        ...MEMBER_SECTIONS,
+        ...ACCOUNT_SECTIONS,
+        ...DEVICE_SECTIONS,
+      ],
       section,
     );
     if (!data || !label) return null;
     return (
       <Crumbs
         segments={[
-          {
-            id: "settings",
-            text: t("breadcrumb.settings"),
-            href: paths.workspaceSettings(data.slug),
-          },
+          account
+            ? {
+                id: "account",
+                text: t("breadcrumb.account"),
+                href: paths.workspaceSettings(data.slug, "preferences"),
+              }
+            : {
+                id: "settings",
+                text: t("breadcrumb.settings"),
+                href: paths.workspaceSettings(data.slug),
+              },
           {
             id: section,
             text: t(label),

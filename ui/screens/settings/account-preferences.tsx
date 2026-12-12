@@ -15,10 +15,10 @@ import {
   useAccountPreferences,
   type Preferences,
 } from "../../lib/account.js";
-import type { IndexApi } from "../../lib/index-api.js";
 import { ownerApi, saveAccountName } from "../../lib/member-names.js";
 import { shortAddress } from "../../lib/short-address.js";
 import { useIndexApi } from "../../lib/use-index-api.js";
+import { AppLink, paths } from "../../lib/links.js";
 import { useWorkspace } from "../../lib/workspace-context.js";
 import { t } from "../../strings/index.js";
 import {
@@ -29,7 +29,7 @@ import {
 } from "./layout.js";
 
 export function AccountPreferencesRoute() {
-  const { workspace, me } = useWorkspace();
+  const { workspace, me, slug } = useWorkspace();
   const { preferences, set, ready } = useAccountPreferences();
   const account = useAccount();
   const api = useIndexApi();
@@ -40,15 +40,12 @@ export function AccountPreferencesRoute() {
   const home = named?.homeUrl ? ownerApi(named.homeUrl) : api;
   return (
     <AccountPreferences
-      workspaceId={workspace.header.id}
-      workspaceName={workspace.state.global.name}
       address={me ?? ""}
       displayName={named?.displayName ?? profile?.displayName ?? ""}
-      handle={profile?.handle ?? ""}
       preferences={preferences}
       preferencesReady={ready}
       setPreference={set}
-      api={api}
+      appearanceHref={paths.workspaceSettings(slug, "appearance")}
       rename={
         named && home && me
           ? async (displayName) => {
@@ -66,30 +63,28 @@ export function AccountPreferencesRoute() {
 }
 
 /**
- * Account → Profile and preferences (12 §5.9): the account's name, saved on
- * the home and copied to every workspace's profile; the handle for this
- * workspace (setHandle on the owner); the account-wide preferences, which
- * live in the account document; and the wallet address under Advanced.
+ * Account → Preferences (12 §5.9): the account's name, saved on the home and
+ * copied to every workspace's profile; the account-wide preferences, which
+ * live in the account document; and the wallet address under Advanced. The
+ * handle is per workspace, on Your profile.
  */
 export function AccountPreferences(props: {
-  workspaceId: string;
-  workspaceName: string;
   address: string;
   displayName: string;
-  handle: string;
   preferences: Preferences;
   preferencesReady: boolean;
   setPreference: (key: string, value: unknown) => Promise<void>;
-  api: IndexApi | undefined;
+  /** This computer's Appearance page, where the theme is. */
+  appearanceHref?: string;
   /** Saves the account's name everywhere; undefined while the account loads. */
   rename: ((displayName: string) => Promise<void>) | undefined;
 }) {
   const { state, save } = useSaveState();
-  const api = props.api;
   return (
     <SettingsPage
       title={t("settings.preferences")}
       description={t("settings.account.preferences.description")}
+      scope="account"
       save={state}
     >
       <SettingsGroup title={t("settings.account.profile")}>
@@ -105,25 +100,6 @@ export function AccountPreferences(props: {
             maxLength={DISPLAY_NAME_MAX}
             autoComplete="name"
             onCommit={(name) => void save(() => props.rename!(name))}
-          />
-        </SettingsRow>
-        <SettingsRow
-          label={t("settings.account.handle", {
-            workspace: props.workspaceName,
-          })}
-          description={t("settings.account.handle.description")}
-          htmlFor="handle"
-        >
-          <CommitInput
-            id="handle"
-            value={props.handle}
-            disabled={!api}
-            maxLength={39}
-            onCommit={(handle) =>
-              void save(() =>
-                api!.setHandle({ workspaceId: props.workspaceId, handle }),
-              )
-            }
           />
         </SettingsRow>
       </SettingsGroup>
@@ -206,6 +182,17 @@ export function AccountPreferences(props: {
           </div>
         </SettingsRow>
       </SettingsGroup>
+      {props.appearanceHref && (
+        <p className="text-xs text-muted-foreground">
+          {t("settings.account.preferences.theme")}{" "}
+          <AppLink
+            href={props.appearanceHref}
+            className="text-foreground underline-offset-4 hover:underline"
+          >
+            {t("settings.appearance")}
+          </AppLink>
+        </p>
+      )}
     </SettingsPage>
   );
 }

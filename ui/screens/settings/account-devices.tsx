@@ -1,5 +1,6 @@
 import {
   ambientRenownTokenProvider,
+  useDefaultDrivesUrl,
   useUser,
 } from "@powerhousedao/reactor-browser";
 import { LoaderCircle, Laptop } from "lucide-react";
@@ -19,16 +20,19 @@ import {
   type AccountMembership,
 } from "../../lib/account.js";
 import { errorCodeOf, errorSentence } from "../../lib/errors.js";
+import { localSwitchboardOrigin } from "../../lib/first-run.js";
 import { graphqlIndexApi, type IndexApi } from "../../lib/index-api.js";
 import { signOutDevice } from "../../lib/sign-out-device.js";
 import { useIndexApi } from "../../lib/use-index-api.js";
 import { formatDate, t } from "../../strings/index.js";
+import { HomeGroup, PointHereGroup } from "./account-home.js";
 import { SettingsGroup, SettingsPage } from "./layout.js";
 
 export function AccountDevicesRoute() {
   const account = useAccount();
   const api = useIndexApi();
   const address = useUser()?.address?.toLowerCase();
+  const localOrigin = localSwitchboardOrigin(useDefaultDrivesUrl());
   const [thisKey, setThisKey] = useState<string>();
   useEffect(() => {
     let current = true;
@@ -49,13 +53,15 @@ export function AccountDevicesRoute() {
     [],
   );
   if (account.status !== "ready" || !account.homeUrl) {
-    return <AccountDevices devices={[]} />;
+    return <AccountDevices devices={[]} homeUrl={null} />;
   }
   return (
     <AccountDevices
       devices={account.devices}
       homeUrl={account.homeUrl}
+      preferences={account.preferences}
       memberships={account.memberships}
+      localOrigin={localOrigin}
       thisKey={thisKey}
       address={address}
       apiFor={apiFor}
@@ -64,12 +70,52 @@ export function AccountDevicesRoute() {
 }
 
 /**
- * Account → Devices (04 "Devices", 12 §5.9): the account document's list of
+ * Account → Devices & home (12 §5.9): where the account lives, its devices,
+ * and pointing this computer at a home by hand.
+ */
+export function AccountDevices(props: {
+  devices: readonly AccountDevice[];
+  homeUrl: string | null;
+  preferences?: Record<string, unknown>;
+  memberships?: readonly AccountMembership[];
+  localOrigin?: string;
+  thisKey?: string;
+  address?: string;
+  apiFor?: (url: string) => IndexApi;
+}) {
+  return (
+    <SettingsPage
+      title={t("settings.devices")}
+      description={t("devices.page.description")}
+      scope="account"
+    >
+      <HomeGroup
+        homeUrl={props.homeUrl}
+        preferences={props.preferences}
+        memberships={props.memberships}
+        localOrigin={props.localOrigin}
+        apiFor={props.apiFor}
+      />
+      <PointHereGroup />
+      <DevicesGroup
+        devices={props.devices}
+        homeUrl={props.homeUrl ?? undefined}
+        memberships={props.memberships}
+        thisKey={props.thisKey}
+        address={props.address}
+        apiFor={props.apiFor}
+      />
+    </SettingsPage>
+  );
+}
+
+/**
+ * Devices & home → Devices (04 "Devices"): the account document's list of
  * devices, and Sign out device, which cuts one off from the home and every
  * owner at once. Whether the interval text is needed depends on Q36, which
  * passed, so the dialog states none.
  */
-export function AccountDevices(props: {
+export function DevicesGroup(props: {
   devices: readonly AccountDevice[];
   homeUrl?: string;
   memberships?: readonly AccountMembership[];
@@ -86,67 +132,65 @@ export function AccountDevices(props: {
     a.registeredAt < b.registeredAt ? 1 : -1,
   );
   return (
-    <SettingsPage
-      title={t("settings.devices")}
+    <SettingsGroup
+      title={t("devices.title")}
       description={t("devices.description")}
     >
-      <SettingsGroup title={t("settings.devices")}>
-        {devices.length === 0 ? (
-          <p className="py-4 text-sm text-muted-foreground">
-            {t("devices.empty")}
-          </p>
-        ) : (
-          <ul className="flex flex-col divide-y">
-            {devices.map((device) => (
-              <li key={device.id} className="flex items-center gap-4 py-4">
-                <Laptop aria-hidden className="size-4 shrink-0" />
-                <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-                  <p className="text-sm">
-                    {device.label}
-                    {device.switchboardKey === props.thisKey && (
-                      <span className="ml-2 text-xs text-muted-foreground">
-                        {t("devices.thisDevice")}
-                      </span>
-                    )}
-                  </p>
-                  <p className="text-xs text-muted-foreground">
-                    {device.revokedAt
-                      ? t("devices.revoked", {
-                          date: formatDate(device.revokedAt),
+      {devices.length === 0 ? (
+        <p className="py-4 text-sm text-muted-foreground">
+          {t("devices.empty")}
+        </p>
+      ) : (
+        <ul className="flex flex-col divide-y">
+          {devices.map((device) => (
+            <li key={device.id} className="flex items-center gap-4 py-4">
+              <Laptop aria-hidden className="size-4 shrink-0" />
+              <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+                <p className="text-sm">
+                  {device.label}
+                  {device.switchboardKey === props.thisKey && (
+                    <span className="ml-2 text-xs text-muted-foreground">
+                      {t("devices.thisDevice")}
+                    </span>
+                  )}
+                </p>
+                <p className="text-xs text-muted-foreground">
+                  {device.revokedAt
+                    ? t("devices.revoked", {
+                        date: formatDate(device.revokedAt),
+                      })
+                    : device.lastSeenAt
+                      ? t("devices.lastSeen", {
+                          date: formatDate(device.lastSeenAt),
                         })
-                      : device.lastSeenAt
-                        ? t("devices.lastSeen", {
-                            date: formatDate(device.lastSeenAt),
-                          })
-                        : t("devices.neverSeen")}
-                    {" · "}
-                    {t("devices.registered", {
-                      date: formatDate(device.registeredAt),
-                    })}
-                  </p>
-                </div>
-                {!device.revokedAt && (
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => {
-                      setNotice(undefined);
-                      setTarget(device);
-                    }}
-                  >
-                    {t("devices.signOut")}
-                  </Button>
-                )}
-              </li>
-            ))}
-          </ul>
-        )}
-        {notice && (
-          <p role="status" className="py-2 text-sm text-muted-foreground">
-            {notice}
-          </p>
-        )}
-      </SettingsGroup>
+                      : t("devices.neverSeen")}
+                  {" · "}
+                  {t("devices.registered", {
+                    date: formatDate(device.registeredAt),
+                  })}
+                </p>
+              </div>
+              {!device.revokedAt && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    setNotice(undefined);
+                    setTarget(device);
+                  }}
+                >
+                  {t("devices.signOut")}
+                </Button>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+      {notice && (
+        <p role="status" className="py-2 text-sm text-muted-foreground">
+          {notice}
+        </p>
+      )}
       {target && props.homeUrl && (
         <SignOutDialog
           device={target}
@@ -160,7 +204,7 @@ export function AccountDevices(props: {
           onDone={setNotice}
         />
       )}
-    </SettingsPage>
+    </SettingsGroup>
   );
 }
 

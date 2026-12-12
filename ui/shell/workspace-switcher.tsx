@@ -16,6 +16,7 @@ import {
   Eye,
   EyeOff,
   Plus,
+  Settings,
   Star,
 } from "lucide-react";
 import { Suspense, useMemo, useState, type ReactNode } from "react";
@@ -257,6 +258,24 @@ function SwitcherBody(props: {
             </li>
           ))}
         </ul>
+        {current && (
+          <Button
+            variant="ghost"
+            size="sm"
+            className="justify-start"
+            onClick={() => {
+              props.onClose();
+              go(paths.workspaceSettings(current.slug));
+            }}
+          >
+            <Settings aria-hidden />
+            <span className="truncate">
+              {t("switcher.settings", {
+                name: current.workspace.state.global.name,
+              })}
+            </span>
+          </Button>
+        )}
         <Button
           variant="ghost"
           size="sm"

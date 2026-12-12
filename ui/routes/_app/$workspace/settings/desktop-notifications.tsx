@@ -1,10 +1,10 @@
-import { createFileRoute } from "@tanstack/react-router";
-import { DesktopNotifications } from "../../../../screens/settings/desktop-notifications.js";
-import { workspaceSettingsCrumbs } from "../../../../shell/route-crumbs.js";
+import { createFileRoute, redirect } from "@tanstack/react-router";
 
+/** The old Desktop notifications page is Account → Notifications now. */
 export const Route = createFileRoute(
   "/_app/$workspace/settings/desktop-notifications",
 )({
-  staticData: { breadcrumb: workspaceSettingsCrumbs("desktop-notifications") },
-  component: DesktopNotifications,
+  beforeLoad: ({ params }) => {
+    throw redirect({ to: "/$workspace/settings/notifications", params });
+  },
 });

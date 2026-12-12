@@ -1,7 +1,25 @@
 import { useRouterState } from "@tanstack/react-router";
-import { ArrowLeft } from "lucide-react";
+import {
+  ArrowLeft,
+  Bell,
+  Bot,
+  ChevronRight,
+  FolderKanban,
+  HardDrive,
+  Info,
+  MonitorSmartphone,
+  Settings,
+  SlidersHorizontal,
+  Sun,
+  Ticket,
+  User,
+  Users,
+} from "lucide-react";
+import type { ComponentType, ReactNode } from "react";
+import { GitHubMark } from "../../components/github-mark.js";
+import { Tile } from "../../components/tile.js";
 import { useOptionalWorkspace } from "../../lib/workspace-context.js";
-import type { WorkspaceData } from "../../lib/workspace.js";
+import { atLeast, type Role, type WorkspaceData } from "../../lib/workspace.js";
 import {
   SidebarGroup,
   SidebarGroupLabel,
@@ -10,34 +28,87 @@ import {
   SidebarMenuItem,
 } from "../../components/ui/sidebar.js";
 import { AppLink, paths } from "../../lib/links.js";
+import { Avatar, useAccount } from "../../shell/account-menu.js";
 import { t, type MessageKey } from "../../strings/index.js";
+import { useBackupOffered } from "./backup-offered.js";
 
-/** The workspace and account sections (12 §5.9), in sidebar order, with their URL segment. */
-export const WORKSPACE_SECTIONS: [string, MessageKey][] = [
-  ["general", "settings.general"],
-  ["members", "settings.members"],
-  ["invites", "settings.invites"],
-  ["notifications", "settings.notifications"],
-  ["agents", "settings.agents"],
-  ["github", "settings.github"],
-  ["projects", "settings.projects"],
+/** Who is looking, for the sections some roles or computers don't get. */
+type Viewer = { role: Role | null; backup: boolean };
+
+export type SettingsSection = {
+  /** The URL segment. */
+  section: string;
+  label: MessageKey;
+  icon?: ComponentType<{ className?: string }>;
+  shown?: (viewer: Viewer) => boolean;
+};
+
+/**
+ * The workspace door (12 §5.9): the workspace's own settings, and the
+ * member's in it. Invites & roles shows a member only a permission note, so
+ * it is for admins; GitHub lets a member connect their own account.
+ */
+export const WORKSPACE_SECTIONS: SettingsSection[] = [
+  { section: "general", label: "settings.general", icon: Settings },
+  { section: "members", label: "settings.members", icon: Users },
+  {
+    section: "invites",
+    label: "settings.invites",
+    icon: Ticket,
+    shown: ({ role }) => atLeast(role, "admin"),
+  },
+  { section: "agents", label: "settings.agents", icon: Bot },
+  {
+    section: "github",
+    label: "settings.github",
+    icon: GitHubMark,
+    shown: ({ role }) => atLeast(role, "member"),
+  },
+  { section: "projects", label: "settings.projects", icon: FolderKanban },
 ];
-export const ACCOUNT_SECTIONS: [string, MessageKey][] = [
-  ["preferences", "settings.preferences"],
-  ["desktop-notifications", "settings.desktopNotifications"],
-  ["home", "settings.home"],
-  ["devices", "settings.devices"],
-  ["my-agents", "settings.myAgents"],
-  ["about", "settings.about"],
+export const MEMBER_SECTIONS: SettingsSection[] = [
+  { section: "profile", label: "settings.profile", icon: User },
 ];
-export const PROJECT_SECTIONS: [string, MessageKey][] = [
-  ["general", "settings.general"],
-  ["statuses", "settings.statuses"],
-  ["labels", "settings.labels"],
-  ["repositories", "settings.repositories"],
-  ["automation", "settings.automation"],
-  ["features", "settings.features"],
+/** The account door: what follows the account, then what stays on this computer. */
+export const ACCOUNT_SECTIONS: SettingsSection[] = [
+  {
+    section: "preferences",
+    label: "settings.preferences",
+    icon: SlidersHorizontal,
+  },
+  { section: "notifications", label: "settings.notifications", icon: Bell },
+  { section: "my-agents", label: "settings.myAgents", icon: Bot },
+  { section: "devices", label: "settings.devices", icon: MonitorSmartphone },
 ];
+export const DEVICE_SECTIONS: SettingsSection[] = [
+  { section: "appearance", label: "settings.appearance", icon: Sun },
+  {
+    section: "backup",
+    label: "settings.backup",
+    icon: HardDrive,
+    shown: ({ backup }) => backup,
+  },
+  { section: "about", label: "settings.about", icon: Info },
+];
+export const PROJECT_SECTIONS: SettingsSection[] = [
+  { section: "general", label: "settings.general" },
+  { section: "statuses", label: "settings.statuses" },
+  { section: "labels", label: "settings.labels" },
+  { section: "repositories", label: "settings.repositories" },
+  { section: "automation", label: "settings.automation" },
+  { section: "features", label: "settings.features" },
+];
+
+/** Which settings area a section of `/$workspace/settings/<section>` opens. */
+export type SettingsDoor = "workspace" | "account";
+
+export function settingsDoor(section: string): SettingsDoor {
+  return [...ACCOUNT_SECTIONS, ...DEVICE_SECTIONS].some(
+    (each) => each.section === section,
+  )
+    ? "account"
+    : "workspace";
+}
 
 export type SettingsLocation =
   | { scope: "workspace"; slug: string; section: string }
@@ -68,6 +139,18 @@ export function settingsLocation(pathname: string): SettingsLocation | null {
   return null;
 }
 
+/**
+ * Whether the sidebar footer's Settings row reads as the current page: on
+ * workspace and project settings, not in the account door, which the account
+ * menu opens.
+ */
+export function settingsRowActive(where: SettingsLocation | null): boolean {
+  if (!where) return false;
+  return (
+    where.scope === "project" || settingsDoor(where.section) === "workspace"
+  );
+}
+
 /** The settings page of the current URL, or null outside settings. */
 export function useSettingsLocation() {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
@@ -88,24 +171,44 @@ export function settingsBackName(
   );
 }
 
-/** The sidebar's settings mode (12 §4.1): Back, then the sections; null outside settings. */
+/** The sidebar's settings mode (12 §4.1): Back, then the sections of the door; null outside settings. */
 export function SettingsNav() {
   const where = useSettingsLocation();
   const data = useOptionalWorkspace();
+  const viewer: Viewer = {
+    role: data?.role ?? null,
+    backup: useBackupOffered(),
+  };
   if (!where) return null;
   const back =
     where.scope === "workspace"
       ? paths.workspace(where.slug)
       : paths.project(where.slug, where.key);
   const name = settingsBackName(where, data);
-  const item = (href: string, label: MessageKey, active: boolean) => (
-    <SidebarMenuItem key={href}>
-      <SidebarMenuButton asChild isActive={active}>
-        <AppLink href={href}>
-          <span>{t(label)}</span>
-        </AppLink>
-      </SidebarMenuButton>
-    </SidebarMenuItem>
+  const group = (label: string, sections: SettingsSection[]) => (
+    <SidebarGroup>
+      <SidebarGroupLabel>{label}</SidebarGroupLabel>
+      <SidebarMenu>
+        {sections
+          .filter((each) => each.shown?.(viewer) ?? true)
+          .map(({ section, label, icon: Icon }) => (
+            <SidebarMenuItem key={section}>
+              <SidebarMenuButton asChild isActive={where.section === section}>
+                <AppLink
+                  href={
+                    where.scope === "workspace"
+                      ? paths.workspaceSettings(where.slug, section)
+                      : paths.projectSettings(where.slug, where.key, section)
+                  }
+                >
+                  {Icon && <Icon />}
+                  <span>{t(label)}</span>
+                </AppLink>
+              </SidebarMenuButton>
+            </SidebarMenuItem>
+          ))}
+      </SidebarMenu>
+    </SidebarGroup>
   );
   return (
     <>
@@ -121,51 +224,67 @@ export function SettingsNav() {
           </SidebarMenuItem>
         </SidebarMenu>
       </SidebarGroup>
-      {where.scope === "workspace" ? (
+      {where.scope === "project" ? (
+        group(t("settings.group.project", { key: where.key }), PROJECT_SECTIONS)
+      ) : settingsDoor(where.section) === "workspace" ? (
         <>
-          <SidebarGroup>
-            <SidebarGroupLabel>
-              {t("settings.scope.workspace")}
-            </SidebarGroupLabel>
-            <SidebarMenu>
-              {WORKSPACE_SECTIONS.map(([section, label]) =>
-                item(
-                  paths.workspaceSettings(where.slug, section),
-                  label,
-                  where.section === section,
-                ),
-              )}
-            </SidebarMenu>
-          </SidebarGroup>
-          <SidebarGroup>
-            <SidebarGroupLabel>{t("settings.scope.account")}</SidebarGroupLabel>
-            <SidebarMenu>
-              {ACCOUNT_SECTIONS.map(([section, label]) =>
-                item(
-                  paths.workspaceSettings(where.slug, section),
-                  label,
-                  where.section === section,
-                ),
-              )}
-            </SidebarMenu>
-          </SidebarGroup>
+          {group(t("settings.group.workspace"), WORKSPACE_SECTIONS)}
+          {group(t("settings.group.member", { name }), MEMBER_SECTIONS)}
+          <CrossLink
+            caption={t("settings.cross.account")}
+            href={paths.workspaceSettings(where.slug, "preferences")}
+            mark={<AccountMark />}
+            label={t("settings.cross.account.link")}
+          />
         </>
       ) : (
-        <SidebarGroup>
-          <SidebarGroupLabel>
-            {t("settings.scope.project", { key: where.key })}
-          </SidebarGroupLabel>
-          <SidebarMenu>
-            {PROJECT_SECTIONS.map(([section, label]) =>
-              item(
-                paths.projectSettings(where.slug, where.key, section),
-                label,
-                where.section === section,
-              ),
-            )}
-          </SidebarMenu>
-        </SidebarGroup>
+        <>
+          {group(t("settings.group.account"), ACCOUNT_SECTIONS)}
+          {group(t("settings.group.device"), DEVICE_SECTIONS)}
+          <CrossLink
+            caption={t("settings.cross.workspace", { name })}
+            href={paths.workspaceSettings(where.slug, "general")}
+            mark={
+              <Tile
+                icon={data?.workspace.state.global.icon}
+                color={data?.workspace.state.global.color}
+                fallback={name.slice(0, 1).toUpperCase()}
+                className="size-5 rounded-sm bg-primary text-[10px] font-semibold text-primary-foreground"
+              />
+            }
+            label={t("settings.cross.workspace.link", { name })}
+          />
+        </>
       )}
     </>
+  );
+}
+
+function AccountMark() {
+  const account = useAccount();
+  return <Avatar address={account?.address} className="size-5" />;
+}
+
+/** The link at the foot of one door to the other, with a line on what is there. */
+function CrossLink(props: {
+  caption: string;
+  href: string;
+  mark: ReactNode;
+  label: string;
+}) {
+  return (
+    <SidebarGroup className="group-data-[collapsible=icon]:hidden">
+      <div className="flex flex-col gap-1.5 rounded-lg border border-dashed border-sidebar-border p-2.5 text-xs text-muted-foreground">
+        <p>{props.caption}</p>
+        <AppLink
+          href={props.href}
+          className="flex items-center gap-2 text-[13px] font-medium text-sidebar-foreground hover:underline"
+        >
+          {props.mark}
+          <span className="truncate">{props.label}</span>
+          <ChevronRight aria-hidden className="size-3.5 shrink-0" />
+        </AppLink>
+      </div>
+    </SidebarGroup>
   );
 }
