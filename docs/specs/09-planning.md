@@ -307,7 +307,9 @@ Clicking the Name, Priority, Owner, Target, Progress or Health header sorts by i
 
 ### Initiative detail
 
-The header has the title (edited inline) and pills for status, priority, owner, start → target, projects, health and the star. Its menu has Copy link and Delete. Tabs, with the open one in the URL as `?tab=overview`, `?tab=progress` or `?tab=issues`:
+The header has the title (edited inline) and pills for status, priority, owner, start date, target date, projects, health and the star. Its menu has Copy link and Delete.
+
+The two date pills read "Start Dec 8" and "Target Dec 23", and "Not set" when the date is empty. A pill opens a picker with the date shortcuts, a calendar that keeps the start on or before the target, and Clear; a guest sees the date and the line below without them. The picker ends with a line about the time frame. Like a cycle's, its length and the days left count the target day ("16 days long · 12 days left" from Dec 8 to Dec 23, on Dec 12); on an unfinished initiative whose target has passed, it says how far ("target 2 days past"). A missing date says what it means: without a start date, time counts from the day the initiative was created; without a target date, health can't compare progress with time.
 
 - **Overview**: the description editor, the latest status update with a **Post update** composer, and earlier updates newest first. Each update shows author, time, "edited" when `editedAt` is set, and the Markdown body. Authors can edit and delete their own. The initiative's change history comes from its document's operation history, as for issues ([issues](05-issues.md)).
 - **Progress**: a bar of issue counts by status category; one row per linked project with counts and %; a timeline meter showing elapsed time against completed share, with the health result; the burn-up chart with the initiative as its source and a line at the target date; and the 20 latest activity rows from linked issues (status changes and comments, from the `activity` index table).

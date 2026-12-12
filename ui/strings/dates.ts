@@ -10,7 +10,7 @@ function viewerLocale(): string | undefined {
   return typeof navigator === "undefined" ? undefined : navigator.language;
 }
 
-function toDate(value: DateInput): Date {
+export function toDate(value: DateInput): Date {
   if (value instanceof Date) return value;
   const day = CALENDAR_DATE.exec(value);
   if (day) return new Date(Number(day[1]), Number(day[2]) - 1, Number(day[3]));
@@ -35,6 +35,16 @@ export function formatDate(
   return dayFormat(date.getFullYear() !== now.getFullYear(), locale).format(
     date,
   );
+}
+
+/** "Fri, Dec 4, 2026": the weekday and the year are always shown. */
+export function formatLongDate(value: DateInput, locale?: string): string {
+  return new Intl.DateTimeFormat(locale ?? viewerLocale(), {
+    weekday: "short",
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  }).format(toDate(value));
 }
 
 /** "Dec 4 – 18", "Dec 28, 2026 – Jan 3, 2027". */

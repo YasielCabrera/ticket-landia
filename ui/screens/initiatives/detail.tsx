@@ -1,7 +1,7 @@
 import { memberLabel } from "../../../document-models/shared/handles.js";
 import { useRouterState } from "@tanstack/react-router";
 import { Issue } from "document-models/issue";
-import { CalendarDays, Ellipsis, FolderKanban, Plus, X } from "lucide-react";
+import { Ellipsis, FolderKanban, X } from "lucide-react";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import { InitiativeV1 } from "../../../document-models/index.js";
@@ -21,7 +21,6 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "../../components/ui/dropdown-menu.js";
-import { Input } from "../../components/ui/input.js";
 import {
   Popover,
   PopoverContent,
@@ -34,15 +33,19 @@ import { useIndexApi } from "../../lib/use-index-api.js";
 import { useOptionalWorkspace } from "../../lib/workspace-context.js";
 import { cn } from "../../lib/utils.js";
 import { t } from "../../strings/index.js";
+import { calendarDay } from "../issue/dates.js";
 import { keyOf } from "../issue/scope.js";
 import { useIssueWriter } from "../issue/writer.js";
 import { useViewsWorkspace } from "../views/data/use-workspace.js";
 import { canWrite } from "../views/model/workspace.js";
 import { useInitiativeRead, useInitiativesApi } from "./api.js";
+import { DatePill } from "./date-pill.js";
 import { InitiativeDescription } from "./description.js";
 import type { InitiativeAction, InitiativeDocument } from "./documents.js";
 import { HealthBadge } from "./health-badge.js";
+import { targetOverdue } from "./model.js";
 import { OwnerAvatar } from "./list.js";
+import { PILL } from "./pill.js";
 import { RemoveProjectDialog } from "./remove-project.js";
 import { InitiativeProgress } from "./progress.js";
 import { StarButton, useInitiativeStar } from "./star.js";
@@ -59,9 +62,6 @@ const STATUSES = [
   "CANCELED",
 ] as const;
 const PRIORITIES = ["NONE", "URGENT", "HIGH", "MEDIUM", "LOW"] as const;
-
-const PILL =
-  "inline-flex h-7 items-center gap-1.5 rounded-sm bg-muted px-2 text-xs outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-default disabled:hover:bg-muted";
 
 function useDetailTab(): DetailTab {
   const search = useRouterState({
@@ -156,6 +156,16 @@ function Body(props: {
     );
     url.searchParams.set("tab", next);
     go(`${url.pathname}${url.search}`, { replace: true });
+  };
+  const now = props.now ?? new Date();
+  const dates = {
+    start: state.startDate ?? null,
+    target: state.targetDate ?? null,
+    createdAt: state.createdAt,
+    overdue: targetOverdue(
+      { targetDate: state.targetDate ?? null, status: state.status },
+      calendarDay(now),
+    ),
   };
   const owner = state.ownerAddress
     ? data.members.find((m) => m.address === state.ownerAddress?.toLowerCase())
@@ -318,16 +328,23 @@ function Body(props: {
               ),
             ]}
           />
-          <DatesPill
-            start={state.startDate ?? null}
-            target={state.targetDate ?? null}
-            disabled={!can}
-            onChange={(patch) =>
-              void run(
-                InitiativeV1.actions.setInitiativeDates({ ...patch, at: at() }),
-              )
-            }
-          />
+          {(["start", "target"] as const).map((field) => (
+            <DatePill
+              key={field}
+              field={field}
+              dates={dates}
+              readOnly={!can}
+              now={now}
+              onChange={(day) =>
+                void run(
+                  InitiativeV1.actions.setInitiativeDates({
+                    [field === "start" ? "startDate" : "targetDate"]: day,
+                    at: at(),
+                  }),
+                )
+              }
+            />
+          ))}
           <Popover>
             <PopoverTrigger asChild>
               <button
@@ -511,88 +528,5 @@ function Select(props: {
         ))}
       </select>
     </label>
-  );
-}
-
-/** Holds the typed date until blur or Enter, so one edit is one operation. */
-function DateField(props: {
-  label: string;
-  value: string | null;
-  disabled: boolean;
-  onCommit: (value: string | null) => void;
-}) {
-  const [typed, setTyped] = useState<string | null>(null);
-  const shown = typed ?? props.value ?? "";
-  const commit = () => {
-    if (typed !== null && typed !== (props.value ?? ""))
-      props.onCommit(typed || null);
-    setTyped(null);
-  };
-  return (
-    <Input
-      type="date"
-      aria-label={props.label}
-      value={shown}
-      disabled={props.disabled}
-      onChange={(e) => setTyped(e.target.value)}
-      onBlur={commit}
-      onKeyDown={(e) => {
-        if (e.key === "Enter") commit();
-      }}
-    />
-  );
-}
-
-function DatesPill(props: {
-  start: string | null;
-  target: string | null;
-  disabled: boolean;
-  onChange: (patch: {
-    startDate?: string | null;
-    targetDate?: string | null;
-  }) => void;
-}) {
-  return (
-    <Popover>
-      <PopoverTrigger asChild>
-        <button
-          type="button"
-          className={PILL}
-          aria-label={t("initiatives.detail.dates")}
-        >
-          <CalendarDays aria-hidden className="size-3.5" />
-          {props.start || props.target
-            ? `${props.start ?? "…"} → ${props.target ?? "…"}`
-            : t("initiatives.detail.noDates")}
-        </button>
-      </PopoverTrigger>
-      <PopoverContent align="start" className="flex w-60 flex-col gap-2 p-2">
-        {(
-          [
-            ["start", "startDate", props.start],
-            ["target", "targetDate", props.target],
-          ] as const
-        ).map(([label, field, value]) => (
-          <div key={field} className="flex items-center gap-2">
-            <DateField
-              label={t(`initiatives.detail.${label}`)}
-              value={value}
-              disabled={props.disabled}
-              onCommit={(next) => props.onChange({ [field]: next })}
-            />
-            {value && !props.disabled && (
-              <Button
-                size="icon-xs"
-                variant="ghost"
-                aria-label={t("initiatives.detail.clearDate")}
-                onClick={() => props.onChange({ [field]: null })}
-              >
-                <Plus aria-hidden className="rotate-45" />
-              </Button>
-            )}
-          </div>
-        ))}
-      </PopoverContent>
-    </Popover>
   );
 }
