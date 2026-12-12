@@ -21,6 +21,14 @@ export function dateShortcuts(now: Date) {
   };
 }
 
+/** The shortcuts in the order the pickers list them, with their labels. */
+export const DATE_SHORTCUTS = [
+  ["today", "issue.date.today"],
+  ["tomorrow", "issue.date.tomorrow"],
+  ["nextMonday", "issue.date.nextMonday"],
+  ["inTwoWeeks", "issue.date.inTwoWeeks"],
+] as const;
+
 /** Overdue before today, due today, else nothing; closed issues are never overdue. */
 export function dueState(
   due: string | null | undefined,

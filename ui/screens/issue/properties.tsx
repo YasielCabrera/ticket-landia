@@ -38,7 +38,7 @@ import {
   t,
   type MessageKey,
 } from "../../strings/index.js";
-import { dateShortcuts, dueState } from "./dates.js";
+import { DATE_SHORTCUTS, dateShortcuts, dueState } from "./dates.js";
 import { Picker, issueItems, type PickerItem } from "./picker.js";
 import type { Operation } from "./activity.js";
 import type { useIssueEdit } from "./scope.js";
@@ -621,14 +621,7 @@ export function DateControl(props: {
       <Popover open={open} onOpenChange={setOpen}>
         <PopoverTrigger asChild>{trigger}</PopoverTrigger>
         <PopoverContent align="start" className="flex w-56 flex-col gap-1 p-2">
-          {(
-            [
-              ["today", "issue.date.today"],
-              ["tomorrow", "issue.date.tomorrow"],
-              ["nextMonday", "issue.date.nextMonday"],
-              ["inTwoWeeks", "issue.date.inTwoWeeks"],
-            ] as const
-          ).map(([key, text]) => (
+          {DATE_SHORTCUTS.map(([key, text]) => (
             <Button
               key={key}
               variant="ghost"

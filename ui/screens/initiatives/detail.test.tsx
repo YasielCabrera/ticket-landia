@@ -5,6 +5,7 @@ import {
   fireEvent,
   screen,
   waitFor,
+  within,
 } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { useState } from "react";
@@ -71,6 +72,7 @@ function setup(
     issues?: Parameters<typeof renderInitiatives>[0]["issues"];
     role?: "member" | "guest";
     feed?: FakeInitiativesApi["feed"];
+    now?: Date;
   } = {},
 ) {
   const api = new FakeInitiativesApi();
@@ -114,7 +116,13 @@ function setup(
       if (rejected.length) onErrors?.(rejected);
       onSuccess?.(state, { rejected });
     };
-    return <InitiativeDetail document={current} dispatch={dispatch} />;
+    return (
+      <InitiativeDetail
+        document={current}
+        dispatch={dispatch}
+        now={options.now}
+      />
+    );
   }
   const dashboards = new FakeDashboardsApi();
   dashboards.burn = {
@@ -183,33 +191,145 @@ describe("the initiative detail", () => {
     expect(outside).toBe("");
   });
 
-  it("sets a date on blur or Enter, not on every keystroke", async () => {
-    const h = setup();
-    await userEvent.click(
-      await screen.findByRole("button", {
-        name: t("initiatives.detail.dates"),
-      }),
-    );
-    const start = await screen.findByLabelText<HTMLInputElement>(
-      t("initiatives.detail.start"),
-    );
-    const dates = () =>
+  describe("dates", () => {
+    const NOW = new Date(2026, 11, 12, 12);
+    const pill = (name: RegExp) => screen.findByRole("button", { name });
+    const dateActions = (h: ReturnType<typeof setup>) =>
       h.sent.filter((action) => action.type === "SET_INITIATIVE_DATES");
-    fireEvent.change(start, { target: { value: "2026-12-02" } });
-    fireEvent.change(start, { target: { value: "2026-12-03" } });
-    expect(dates()).toHaveLength(0);
-    fireEvent.blur(start);
-    await waitFor(() => expect(dates()).toHaveLength(1));
-    expect(h.document().state.global.startDate).toBe("2026-12-03");
-    const target = screen.getByLabelText<HTMLInputElement>(
-      t("initiatives.detail.target"),
-    );
-    fireEvent.change(target, { target: { value: "2026-12-20" } });
-    expect(dates()).toHaveLength(1);
-    fireEvent.keyDown(target, { key: "Enter" });
-    await waitFor(() => expect(dates()).toHaveLength(2));
-    fireEvent.blur(target);
-    expect(dates()).toHaveLength(2);
+    const timeFrame = () =>
+      [...document.querySelectorAll("[data-time-frame] p")].map(
+        (line) => line.textContent,
+      );
+    const dates = (startDate: string | null, targetDate: string | null) =>
+      initiative({ status: "ACTIVE", startDate, targetDate });
+
+    it("labels both pills and says Not set for an empty date", async () => {
+      setup({ document: dates(null, "2026-12-23"), now: NOW });
+      const start = await pill(/^Start Not set$/);
+      expect(start.textContent).toBe("StartNot set");
+      expect(start.hasAttribute("data-empty")).toBe(true);
+      const target = await pill(/^Target Dec 23$/);
+      expect(target.textContent).toBe("TargetDec 23");
+      expect(target.hasAttribute("data-empty")).toBe(false);
+    });
+
+    it("sets each date with one operation from a shortcut or the calendar", async () => {
+      const h = setup({ now: NOW });
+      await userEvent.click(await pill(/^Start/));
+      await userEvent.click(
+        await screen.findByRole("button", { name: /^Today\s*Dec 12$/ }),
+      );
+      await waitFor(() => expect(dateActions(h)).toHaveLength(1));
+      expect(h.document().state.global.startDate).toBe("2026-12-12");
+      expect(h.document().state.global.targetDate).toBeNull();
+
+      await userEvent.click(await pill(/^Target Not set$/));
+      const dialog = await screen.findByRole("dialog");
+      expect(
+        within(dialog).getByRole("button", { name: /December 11/ }),
+      ).toHaveProperty("disabled", true);
+      await userEvent.click(
+        within(dialog).getByRole("button", { name: /December 23/ }),
+      );
+      await waitFor(() => expect(dateActions(h)).toHaveLength(2));
+      expect(h.document().state.global.startDate).toBe("2026-12-12");
+      expect(h.document().state.global.targetDate).toBe("2026-12-23");
+      expect(screen.queryByRole("dialog")).toBeNull();
+    });
+
+    it("keeps the start on or before the target", async () => {
+      setup({ document: dates(null, "2026-12-13"), now: NOW });
+      await userEvent.click(await pill(/^Start/));
+      const dialog = await screen.findByRole("dialog");
+      expect(
+        within(dialog)
+          .getAllByRole("button")
+          .map((b) => b.textContent)
+          .filter((text) => /^(Today|Tomorrow|Next|In 2)/.test(text ?? "")),
+      ).toEqual(["TodayDec 12", "TomorrowDec 13"]);
+      expect(
+        within(dialog).getByRole("button", { name: /December 14/ }),
+      ).toHaveProperty("disabled", true);
+    });
+
+    it("closes without an operation when the same day is picked again", async () => {
+      const h = setup({ document: dates("2026-12-08", null), now: NOW });
+      await userEvent.click(await pill(/^Start Dec 8$/));
+      const dialog = await screen.findByRole("dialog");
+      await userEvent.click(
+        within(dialog).getByRole("button", { name: /December 8/ }),
+      );
+      await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+      expect(dateActions(h)).toHaveLength(0);
+    });
+
+    it("clears one date and keeps the other", async () => {
+      const h = setup({
+        document: dates("2026-12-08", "2026-12-23"),
+        now: NOW,
+      });
+      await userEvent.click(await pill(/^Start Dec 8$/));
+      await userEvent.click(
+        await screen.findByRole("button", { name: "Clear start date" }),
+      );
+      await waitFor(() =>
+        expect(h.document().state.global.startDate).toBeNull(),
+      );
+      expect(h.document().state.global.targetDate).toBe("2026-12-23");
+      await pill(/^Start Not set$/);
+    });
+
+    it("counts the time frame and the days left with the target day", async () => {
+      setup({ document: dates("2026-12-08", "2026-12-23"), now: NOW });
+      await userEvent.click(await pill(/^Target/));
+      expect(timeFrame()).toEqual(["16 days long · 12 days left"]);
+    });
+
+    it("uses one day for a time frame that is today only", async () => {
+      setup({ document: dates("2026-12-12", "2026-12-12"), now: NOW });
+      await userEvent.click(await pill(/^Target/));
+      expect(timeFrame()).toEqual(["1 day long · 1 day left"]);
+    });
+
+    it("says what a missing date means", async () => {
+      setup({ now: NOW });
+      await userEvent.click(await pill(/^Start/));
+      expect(timeFrame()).toEqual([
+        "No start date: time counts from Dec 1, when the initiative was created.",
+        "No target date: health needs one to compare progress with time.",
+      ]);
+    });
+
+    it("marks a passed target on an unfinished initiative", async () => {
+      setup({ document: dates("2026-11-20", "2026-12-10"), now: NOW });
+      const target = await pill(/^Target Dec 10, overdue$/);
+      expect(target.hasAttribute("data-overdue")).toBe(true);
+      await userEvent.click(target);
+      expect(timeFrame()).toEqual(["21 days long · target 2 days past"]);
+    });
+
+    it("says how far the target has passed without a start date", async () => {
+      setup({ document: dates(null, "2026-12-10"), now: NOW });
+      await userEvent.click(await pill(/^Target Dec 10, overdue$/));
+      expect(timeFrame()).toEqual([
+        "Target 2 days past",
+        "No start date: time counts from Dec 1, when the initiative was created.",
+      ]);
+    });
+
+    it("shows a guest the dates and the time frame but no way to change them", async () => {
+      const h = setup({
+        document: dates(null, "2026-12-23"),
+        role: "guest",
+        now: NOW,
+      });
+      await userEvent.click(await pill(/^Target Dec 23$/));
+      const dialog = await screen.findByRole("dialog");
+      expect(timeFrame()[0]).toBe("12 days left");
+      expect(within(dialog).queryByRole("button")).toBeNull();
+      expect(within(dialog).queryByRole("grid")).toBeNull();
+      expect(dateActions(h)).toHaveLength(0);
+    });
   });
 
   it("opens on Overview and puts the tab in the URL", async () => {

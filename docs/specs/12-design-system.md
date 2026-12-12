@@ -434,7 +434,7 @@ Full page inside the shell, two columns. Header row: breadcrumb `IY-42 › P1`, 
 ### 5.6 Initiatives
 
 - **List:** status tabs with counts (All, Proposed, Planned, Active, Completed), "New initiative" (`primary`), table rows: Name, Priority, Owner, Target date, Projects (key tiles), Progress, Health badge (On track, At risk, Off track, or "No health" when health is null; dot plus text, no fill; colors in §3.3). Health is computed ([09-planning.md](09-planning.md)), not entered.
-- **Detail:** header pills (status, priority, owner, start and target dates, health), then tabs Overview (description and the update feed with a composer), Progress (charts), Issues (the work view across its projects). Behavior: [09-planning.md](09-planning.md).
+- **Detail:** header pills (status, priority, owner, start date, target date, health). A date pill shows its name in `muted-foreground` and then the date; an empty one has a 1 px `input` outline and no fill and reads "Not set" in `muted-foreground`; a passed target on an unfinished initiative has the `overdue` fill and `destructive-text`. Then tabs Overview (description and the update feed with a composer), Progress (charts), Issues (the work view across its projects). Behavior: [09-planning.md](09-planning.md).
 
 ### 5.7 Inbox
 

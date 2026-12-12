@@ -91,16 +91,32 @@ export const initiativeStrings = {
   "initiatives.detail.status": "Status",
   "initiatives.detail.priority": "Priority",
   "initiatives.detail.owner": "Owner",
-  "initiatives.detail.dates": "Start and target dates",
   "initiatives.detail.start": "Start",
   "initiatives.detail.target": "Target",
-  "initiatives.detail.noDates": "No dates",
   "initiatives.detail.projects": "Projects",
   "initiatives.detail.noProjects": "No projects",
   "initiatives.detail.addProject": "Link a project",
   "initiatives.detail.removeProject": "Unlink {name}",
-  "initiatives.detail.clearDate": "Clear",
   "initiatives.detail.unassigned": "Unassigned",
+  "initiatives.dates.start": "Start date",
+  "initiatives.dates.target": "Target date",
+  "initiatives.dates.notSet": "Not set",
+  "initiatives.dates.clear.start": "Clear start date",
+  "initiatives.dates.clear.target": "Clear target date",
+  "initiatives.dates.overdue": "overdue",
+  "initiatives.dates.length": "{days, plural, one {# day} other {# days}} long",
+  "initiatives.dates.left":
+    "{days, plural, one {# day} other {# days}} long · {left, plural, one {# day left} other {# days left}}",
+  "initiatives.dates.past":
+    "{days, plural, one {# day} other {# days}} long · target {past, plural, one {# day} other {# days}} past",
+  "initiatives.dates.leftOnly":
+    "{left, plural, one {# day left} other {# days left}}",
+  "initiatives.dates.pastOnly":
+    "Target {past, plural, one {# day} other {# days}} past",
+  "initiatives.dates.noStart":
+    "No start date: time counts from {created}, when the initiative was created.",
+  "initiatives.dates.noTarget":
+    "No target date: health needs one to compare progress with time.",
   "initiatives.detail.saveFailed": "That change couldn't be saved.",
 
   "initiatives.star.add": "Add to favorites",
