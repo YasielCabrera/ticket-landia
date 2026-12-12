@@ -1,5 +1,5 @@
-import { Check, Copy } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { CopyIcon, useCopy } from "../../../components/copy-button.js";
 import { Button } from "../../../components/ui/button.js";
 import { Checkbox } from "../../../components/ui/checkbox.js";
 import { Input } from "../../../components/ui/input.js";
@@ -20,7 +20,6 @@ import {
 } from "../../../lib/desktop-agents.js";
 import { errorCodeOf, errorSentence } from "../../../lib/errors.js";
 import { IndexApiError } from "../../../lib/index-api.js";
-import { cn } from "../../../lib/utils.js";
 import { CompactEmpty } from "../../../shell/empty-state.js";
 import { formatDate, formatRelative, t } from "../../../strings/index.js";
 import {
@@ -1042,29 +1041,13 @@ function OtherMachines(props: { status: TailnetStatus }) {
   );
 }
 
-/** How long the copy button shows its check before it shows Copy again. */
-const COPIED_FOR_MS = 2000;
-
-/** Each icon fades, shrinks and blurs out as the other comes in. */
-const ICON_SWAP =
-  "absolute size-3.5 transition-[opacity,scale,filter] duration-200 ease-[cubic-bezier(0.23,1,0.32,1)]";
-const ICON_HIDDEN = "scale-50 opacity-0 blur-[2px]";
-
 /** The pair command with the code, and an icon inside it that copies it. */
 function PairCommand(props: {
   command: string;
   bundled: boolean;
   label?: string;
 }) {
-  const [copied, setCopied] = useState(false);
-  const resetTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
-  useEffect(() => () => clearTimeout(resetTimer.current), []);
-  const copy = () =>
-    void navigator.clipboard.writeText(props.command).then(() => {
-      setCopied(true);
-      clearTimeout(resetTimer.current);
-      resetTimer.current = setTimeout(() => setCopied(false), COPIED_FOR_MS);
-    });
+  const { copied, copy } = useCopy(t("settings.agents.copyFailed"));
   return (
     <>
       <span className="text-muted-foreground">
@@ -1085,13 +1068,9 @@ function PairCommand(props: {
             copied ? t("settings.agents.copied") : t("settings.agents.copy")
           }
           className="absolute top-1 right-1 text-muted-foreground hover:text-foreground active:scale-[0.97]"
-          onClick={copy}
+          onClick={() => copy(props.command)}
         >
-          <Copy aria-hidden className={cn(ICON_SWAP, copied && ICON_HIDDEN)} />
-          <Check
-            aria-hidden
-            className={cn(ICON_SWAP, !copied && ICON_HIDDEN)}
-          />
+          <CopyIcon copied={copied} />
         </Button>
       </div>
       {!props.bundled && (
