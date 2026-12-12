@@ -678,6 +678,13 @@ export const ThroughputWeek = ph.object("ThroughputWeek", {
     completed: ph.Int(required),
   },
 });
+export const ThroughputDay = ph.object("ThroughputDay", {
+  fields: {
+    day: calendarDate(required),
+    created: ph.Int(required),
+    completed: ph.Int(required),
+  },
+});
 export const PulseUnit = ph.enum("PulseUnit", {
   values: ["HOUR", "DAY", "WEEK"],
 });

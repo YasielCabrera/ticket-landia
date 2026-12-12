@@ -339,6 +339,8 @@ function KeyControl(props: {
 export function WidgetSettings(props: {
   widget: Widget;
   projectScoped: boolean;
+  /** Opens the popover when it first shows, as a widget's Edit filters does. */
+  defaultOpen?: boolean;
   onChange: (patch: { title?: string | null; config?: string }) => void;
 }) {
   const { widget } = props;
@@ -351,7 +353,7 @@ export function WidgetSettings(props: {
     ? specsFor(widget.type, props.projectScoped)
     : undefined;
   return (
-    <Popover>
+    <Popover defaultOpen={props.defaultOpen}>
       <PopoverTrigger asChild>
         <Button
           variant="ghost"

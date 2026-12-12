@@ -9,6 +9,7 @@ import {
   createRootRoute,
   createRoute,
   createRouter,
+  useRouterState,
   type AnyRouter,
 } from "@tanstack/react-router";
 import { useSyncExternalStore } from "react";
@@ -77,6 +78,7 @@ export function renderDashboards(options: {
   documents?: Dashboard[];
   data?: ViewsWorkspace;
   projectKey?: string;
+  /** Where the route starts: a dashboard, or the Dashboards index without one. Tabs move the route. */
   dashboardId?: string;
   /** Sets the fake API up before anything loads. */
   prepare?: (api: FakeDashboardsApi) => void;
@@ -145,6 +147,11 @@ export function renderDashboards(options: {
   const projectKey = options.projectKey;
 
   function Page() {
+    const pathname = useRouterState({
+      select: (state) => state.location.pathname,
+    });
+    const route = /\/dashboards\/?([^/]*)$/.exec(pathname);
+    const dashboardId = route ? route[1] || undefined : options.dashboardId;
     const documents = useSyncExternalStore(
       (listener) => {
         listeners.add(listener);
@@ -161,12 +168,13 @@ export function renderDashboards(options: {
                 <DashboardWriterProvider writer={writer}>
                   <TooltipProvider>
                     <SidebarProvider>
-                      {options.dashboardId === undefined ? (
+                      {dashboardId === undefined ? (
                         <DashboardsIndex projectKey={projectKey} />
                       ) : (
                         <DashboardsPage
+                          key={dashboardId}
                           projectKey={projectKey}
-                          dashboardId={options.dashboardId}
+                          dashboardId={dashboardId}
                         />
                       )}
                     </SidebarProvider>

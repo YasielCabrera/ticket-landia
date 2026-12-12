@@ -9,6 +9,7 @@ import type {
   PulseColumn,
   RepoConflictCount,
   StatusStretch,
+  ThroughputDay,
   ThroughputWeek,
   ActivityRow,
 } from "../api.js";
@@ -18,6 +19,7 @@ export class FakeDashboardsApi implements DashboardsApi {
   count: MeasuredValue = { value: 7, measure: "COUNT" };
   bars: BreakdownBar[] = [];
   weeks: ThroughputWeek[] = [];
+  days: ThroughputDay[] = [];
   burn: BurnupResult = {
     measure: "COUNT",
     days: [],
@@ -70,6 +72,12 @@ export class FakeDashboardsApi implements DashboardsApi {
   }
   throughput(query: Parameters<DashboardsApi["throughput"]>[0], weeks: number) {
     return this.answer("throughput", { query, weeks }, () => this.weeks);
+  }
+  throughputDays(
+    query: Parameters<DashboardsApi["throughputDays"]>[0],
+    days: number,
+  ) {
+    return this.answer("throughputDays", { query, days }, () => this.days);
   }
   burnup(input: Parameters<DashboardsApi["burnup"]>[0]) {
     return this.answer("burnup", input, () => this.burn);

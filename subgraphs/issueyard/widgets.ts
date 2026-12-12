@@ -1,5 +1,5 @@
 /**
- * `burnup`, `issueCount`, `issueBreakdown`, `throughput`, `pulse`,
+ * `burnup`, `issueCount`, `issueBreakdown`, `throughput`, `throughputDays`, `pulse`,
  * `activityFeed` and `statusHistory` (18, M5 and M6; 11 "Widget catalog").
  * Every function takes the caller's `Scope`, so no row they can't read is
  * counted.
@@ -42,6 +42,7 @@ import {
   PulseUnit,
   PulseWho,
   StatusStretch,
+  ThroughputDay,
   ThroughputWeek,
   WidgetQuery,
 } from "./schema.js";
@@ -410,24 +411,20 @@ async function stretchesOf(db: IndexReader, issueIds: string[]) {
   return rows;
 }
 
-export async function throughput(
+/** Created and completed issues per bucket; `bucketOf` gives a moment's bucket, or -1 outside them. */
+async function throughputCounts(
   db: IndexReader,
   scope: Scope,
-  args: { query: WidgetQueryArgs; weeks: number },
-  today: string,
+  query: WidgetQueryArgs,
+  buckets: number,
+  bucketOf: (moment: number) => number,
 ) {
-  if (args.weeks < 4 || args.weeks > 52)
-    invalid("weeks", "weeks is between 4 and 52.");
-  const lastWeek = dayNumber(mondayOf(today));
-  const firstWeek = lastWeek - 7 * (args.weeks - 1);
-  const rows = await matchingIssues(db, scope, issueQuery(args.query, true));
-  const created = new Array<number>(args.weeks).fill(0);
-  const completed = new Array<number>(args.weeks).fill(0);
-  const week = (moment: number) =>
-    Math.floor((Math.floor(moment / DAY_MS) - firstWeek) / 7);
+  const rows = await matchingIssues(db, scope, issueQuery(query, true));
+  const created = new Array<number>(buckets).fill(0);
+  const completed = new Array<number>(buckets).fill(0);
   const bump = (counts: number[], moment: number) => {
-    const index = week(moment);
-    if (index >= 0 && index < args.weeks) counts[index] += 1;
+    const index = bucketOf(moment);
+    if (index >= 0 && index < buckets) counts[index] += 1;
   };
   for (const row of rows) bump(created, ms(row.created_at));
   const history = new Map<
@@ -446,8 +443,61 @@ export async function throughput(
     const moment = completionMoment(stretches);
     if (moment !== null) bump(completed, moment);
   }
+  return { created, completed };
+}
+
+export async function throughput(
+  db: IndexReader,
+  scope: Scope,
+  args: { query: WidgetQueryArgs; weeks: number },
+  today: string,
+) {
+  if (args.weeks < 4 || args.weeks > 52)
+    invalid("weeks", "weeks is between 4 and 52.");
+  const lastWeek = dayNumber(mondayOf(today));
+  const firstWeek = lastWeek - 7 * (args.weeks - 1);
+  const { created, completed } = await throughputCounts(
+    db,
+    scope,
+    args.query,
+    args.weeks,
+    (moment) => Math.floor((Math.floor(moment / DAY_MS) - firstWeek) / 7),
+  );
   return Array.from({ length: args.weeks }, (_, index) => ({
     weekStart: dayText(firstWeek + 7 * index),
+    created: created[index],
+    completed: completed[index],
+  }));
+}
+
+/** Throughput per calendar day of the viewer's time zone, ending on their today. */
+export async function throughputDays(
+  db: IndexReader,
+  scope: Scope,
+  args: { query: WidgetQueryArgs; days: number },
+) {
+  const { query, days } = args;
+  if (days < 7 || days > 60) invalid("days", "days is between 7 and 60.");
+  checkZone(query.timeZone);
+  const first = dayNumber(query.today) - (days - 1);
+  const starts = Array.from({ length: days + 1 }, (_, index) =>
+    zonedStart(dayText(first + index), query.timeZone).getTime(),
+  );
+  const { created, completed } = await throughputCounts(
+    db,
+    scope,
+    query,
+    days,
+    (moment) => {
+      if (moment < starts[0] || moment >= starts[days]) return -1;
+      let index = Math.min(days - 1, Math.floor((moment - starts[0]) / DAY_MS));
+      while (moment < starts[index]) index -= 1;
+      while (moment >= starts[index + 1]) index += 1;
+      return index;
+    },
+  );
+  return Array.from({ length: days }, (_, index) => ({
+    day: dayText(first + index),
     created: created[index],
     completed: completed[index],
   }));
@@ -1067,6 +1117,16 @@ export function widgetEntries(
           await subgraph.scope(request, args.query.workspaceId),
           args as never,
           serverToday(),
+        ) as never,
+    }),
+    schema.query("throughputDays", {
+      args: { query, days: ph.Int({ required: true, defaultValue: 12 }) },
+      type: ph.list(ph.ref(ThroughputDay, required), required),
+      resolve: async ({ args, request, subgraph }) =>
+        throughputDays(
+          subgraph.index(),
+          await subgraph.scope(request, args.query.workspaceId),
+          args as never,
         ) as never,
     }),
     schema.query("pulse", {

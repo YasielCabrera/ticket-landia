@@ -293,14 +293,19 @@ describe("Overview", () => {
     renderDashboards({ dashboardId: "overview" });
     await screen.findByRole("region", { name: t("dashboards.overview.open") });
     const by = byId();
-    expect(by["overview-open"]).toMatchObject({ x: 0, y: 0, w: 3, h: 3 });
+    expect(by["overview-open"]).toMatchObject({ x: 0, y: 0, w: 3, h: 2 });
     expect(by["overview-progress"]).toMatchObject({ x: 3, y: 0 });
     expect(by["overview-overdue"]).toMatchObject({ x: 6, y: 0 });
     expect(by["overview-completed"]).toMatchObject({ x: 9, y: 0 });
-    expect(by["overview-breakdown"]).toMatchObject({ x: 0, y: 3, w: 6, h: 6 });
-    expect(by["overview-throughput"]).toMatchObject({ x: 6, y: 3, w: 6, h: 6 });
-    expect(by["overview-initiatives"]).toMatchObject({ x: 0, y: 9 });
-    expect(by["overview-activity"]).toMatchObject({ x: 6, y: 9, w: 6, h: 7 });
+    expect(by["overview-breakdown"]).toMatchObject({ x: 0, y: 2, w: 6, h: 5 });
+    expect(by["overview-throughput"]).toMatchObject({ x: 6, y: 2, w: 6, h: 5 });
+    expect(by["overview-initiatives"]).toMatchObject({
+      x: 0,
+      y: 7,
+      w: 6,
+      h: 6,
+    });
+    expect(by["overview-activity"]).toMatchObject({ x: 6, y: 7, w: 6, h: 6 });
     expect(by["overview-burnup"]).toBeUndefined();
   });
 
@@ -310,8 +315,8 @@ describe("Overview", () => {
     await screen.findByRole("region", { name: t("dashboards.overview.open") });
     let by = byId();
     expect(by["overview-breakdown"]).toBeDefined();
-    expect(by["overview-recent"]).toMatchObject({ x: 0, y: 9 });
-    expect(by["overview-activity"]).toMatchObject({ x: 6, y: 9 });
+    expect(by["overview-recent"]).toMatchObject({ x: 0, y: 7, w: 6, h: 6 });
+    expect(by["overview-activity"]).toMatchObject({ x: 6, y: 7, w: 6, h: 6 });
     expect(by["overview-burnup"]).toBeUndefined();
     cleanup();
     const data = (await import("../../../tests/views/fixture.js")).workspace;
@@ -329,9 +334,14 @@ describe("Overview", () => {
     });
     await screen.findByRole("region", { name: t("dashboards.overview.open") });
     by = byId();
-    expect(by["overview-burnup"]).toMatchObject({ x: 0, y: 9, w: 6, h: 6 });
-    expect(by["overview-recent"]).toMatchObject({ x: 6, y: 9, w: 6, h: 7 });
-    expect(by["overview-activity"]).toMatchObject({ x: 0, y: 15, w: 6, h: 7 });
+    expect(by["overview-burnup"]).toMatchObject({ x: 0, y: 7, w: 6, h: 6 });
+    expect(by["overview-recent"]).toMatchObject({ x: 6, y: 7, w: 6, h: 6 });
+    expect(by["overview-activity"]).toMatchObject({
+      x: 0,
+      y: 13,
+      w: 12,
+      h: 6,
+    });
   });
 
   // AC 11-28
@@ -569,6 +579,124 @@ describe("Widget freshness", () => {
   });
 });
 
+describe("Page freshness", () => {
+  it("says when the widgets were read and Refresh all loads every widget again", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      const view = renderDashboards({
+        documents: [
+          dashboardDocument("d1", {
+            widgets: [widget("a"), widget("b", {}, { x: 3, y: 0, w: 3, h: 2 })],
+          }),
+        ],
+        dashboardId: "d1",
+      });
+      await waitFor(() =>
+        expect(screen.getAllByTestId("issue-count-value")).toHaveLength(2),
+      );
+      const fresh = await screen.findByTestId("dashboard-freshness");
+      expect(fresh.textContent).toBe(t("dashboards.fresh.justNow"));
+      await act(() => vi.advanceTimersByTimeAsync(3 * 60_000));
+      expect(fresh.textContent).toMatch(/^Updated 3\s?m/);
+
+      fireEvent.click(
+        screen.getByRole("button", { name: t("dashboards.fresh.refreshAll") }),
+      );
+      await waitFor(() =>
+        expect(view.api.callsOf("issueCount")).toHaveLength(4),
+      );
+      await waitFor(() =>
+        expect(screen.getByTestId("dashboard-freshness").textContent).toBe(
+          t("dashboards.fresh.justNow"),
+        ),
+      );
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("says the page is offline while a widget shows data it couldn't refresh", async () => {
+    const view = renderDashboards({
+      documents: [dashboardDocument("d1", { widgets: [widget("a")] })],
+      dashboardId: "d1",
+    });
+    await screen.findByTestId("issue-count-value");
+    view.api.failNext = "NETWORK";
+    fireEvent.click(
+      screen.getByRole("button", { name: t("dashboards.fresh.refreshAll") }),
+    );
+    await waitFor(() =>
+      expect(screen.getByTestId("dashboard-freshness").textContent).toMatch(
+        /^Offline · updated/,
+      ),
+    );
+  });
+});
+
+describe("Empty states", () => {
+  it("a dashboard with no widgets explains itself and Add widget opens the catalog in edit mode", async () => {
+    const user = userEvent.setup();
+    renderDashboards({
+      documents: [dashboardDocument("d1", { widgets: [] })],
+      dashboardId: "d1",
+    });
+    expect(await screen.findByText(t("dashboards.blank.title"))).toBeTruthy();
+    expect(screen.queryByTestId("dashboard-grid")).toBeNull();
+    await user.click(
+      screen.getByRole("button", { name: t("dashboards.edit.addWidget") }),
+    );
+    expect(
+      await screen.findByRole("dialog", {
+        name: t("dashboards.edit.addWidget"),
+      }),
+    ).toBeTruthy();
+    expect(
+      screen.getByRole("button", {
+        name: t("dashboards.edit.save"),
+        hidden: true,
+      }),
+    ).toBeTruthy();
+  });
+
+  it("a guest sees the same words without the button", async () => {
+    renderDashboards({
+      documents: [dashboardDocument("d1", { widgets: [] })],
+      dashboardId: "d1",
+      data: {
+        ...(await import("../../../tests/views/fixture.js")).workspace,
+        role: "guest",
+      },
+    });
+    expect(await screen.findByText(t("dashboards.blank.title"))).toBeTruthy();
+    expect(
+      screen.queryByRole("button", { name: t("dashboards.edit.addWidget") }),
+    ).toBeNull();
+  });
+
+  it("Edit filters on an empty widget opens its settings in edit mode", async () => {
+    const user = userEvent.setup();
+    renderDashboards({
+      documents: [
+        dashboardDocument("d1", {
+          widgets: [
+            widget("a", { type: "breakdown" }, { x: 0, y: 0, w: 6, h: 5 }),
+          ],
+        }),
+      ],
+      dashboardId: "d1",
+    });
+    await user.click(
+      await screen.findByRole("button", { name: t("dashboards.editFilters") }),
+    );
+    expect(
+      await screen.findByLabelText(t("dashboards.config.filters")),
+    ).toBeTruthy();
+    expect(
+      screen.getByRole("button", { name: t("dashboards.edit.discard") }),
+    ).toBeTruthy();
+  });
+});
+
 describe("Tabs", () => {
   it("lists the scope's dashboards in position order and creates, renames, duplicates and deletes", async () => {
     const user = userEvent.setup();
@@ -635,6 +763,10 @@ describe("Tabs", () => {
       expect(pathname(view.router)).toBe("/acme/dashboards/created-2"),
     );
 
+    await user.click(screen.getByRole("tab", { name: "Second" }));
+    await waitFor(() =>
+      expect(pathname(view.router)).toBe("/acme/dashboards/d2"),
+    );
     await user.click(
       screen.getByRole("button", {
         name: t("dashboards.tab.menu", { name: "Second" }),
@@ -653,6 +785,39 @@ describe("Tabs", () => {
         view.index.calls.some((c) => c.method === "deleteWorkspaceDocument"),
       ).toBe(true),
     );
+  });
+
+  it("shows the options menu on the active tab only", async () => {
+    const user = userEvent.setup();
+    renderDashboards({
+      documents: [
+        dashboardDocument("d1", { name: "First", position: 1 }),
+        dashboardDocument("d2", { name: "Second", position: 2 }),
+      ],
+      dashboardId: "d1",
+    });
+    await screen.findAllByRole("tab");
+    expect(
+      screen.getByRole("button", {
+        name: t("dashboards.tab.menu", { name: "First" }),
+      }),
+    ).toBeTruthy();
+    expect(
+      screen.queryByRole("button", {
+        name: t("dashboards.tab.menu", { name: "Second" }),
+      }),
+    ).toBeNull();
+    await user.click(screen.getByRole("tab", { name: "Second" }));
+    expect(
+      await screen.findByRole("button", {
+        name: t("dashboards.tab.menu", { name: "Second" }),
+      }),
+    ).toBeTruthy();
+    expect(
+      screen.queryByRole("button", {
+        name: t("dashboards.tab.menu", { name: "First" }),
+      }),
+    ).toBeNull();
   });
 
   it("is not found for a dashboard the scope doesn't have", async () => {

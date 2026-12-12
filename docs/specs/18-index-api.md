@@ -235,6 +235,7 @@ type MeasuredValue { value: Float! measure: Measure! }
 enum BreakdownBy { STATUS PRIORITY ASSIGNEE LABEL PROJECT }
 type BreakdownBar { key: String! label: String! color: String value: Float! }
 type ThroughputWeek { weekStart: CalendarDate! created: Int! completed: Int! }
+type ThroughputDay { day: CalendarDate! created: Int! completed: Int! }
 enum PulseUnit { HOUR DAY WEEK }
 enum PulseWho { EVERYONE ME }
 type PulseColumn { start: DateTime! cells: [Int!]! }
@@ -310,6 +311,7 @@ type Query {
   issueCount(query: WidgetQuery!, measure: Measure! = COUNT): MeasuredValue!
   issueBreakdown(query: WidgetQuery!, by: BreakdownBy!, measure: Measure! = COUNT): [BreakdownBar!]!   # at most 100 bars, largest first, the rest summed under key "other"
   throughput(query: WidgetQuery!, weeks: Int! = 12): [ThroughputWeek!]!                       # weeks 4–52
+  throughputDays(query: WidgetQuery!, days: Int! = 12): [ThroughputDay!]!                   # days 7–60, calendar days of query.timeZone ending on query.today
   pulse(query: WidgetQuery!, unit: PulseUnit!, columns: Int!, who: PulseWho! = EVERYONE): [PulseColumn!]!   # columns 1–60
   activityFeed(query: WidgetQuery!, issueId: PHID, actor: EthereumAddress, families: [ActivityFamily!], first: Int! = 20, after: String): ActivityPage!   # first ≤ 100
   githubConflictCounts(workspaceId: PHID!, projectIds: [PHID!]): [RepoConflictCount!]!
@@ -383,7 +385,7 @@ A module's read function runs in the same process as the subgraph, like the writ
 | M3 | `githubConflictCounts` |
 | M4 | `issuePlans`, `planRevisions`, `planActivity`, `agents` |
 | M5 | `cycles`, `cycle`, `unfinishedIssueIds`, `cycleAssignees`, `issueCycles`, `burnup`, `initiatives`, `initiative`, `activityFeed` (the initiative Progress tab reads it, [09](09-planning.md)) |
-| M6 | `inbox`, `inboxItem`, `inboxCount`, `notifierStatus`, `inboxChanged`, `issueCount`, `issueBreakdown`, `throughput`, `pulse`, `statusHistory` |
+| M6 | `inbox`, `inboxItem`, `inboxCount`, `notifierStatus`, `inboxChanged`, `issueCount`, `issueBreakdown`, `throughput`, `throughputDays`, `pulse`, `statusHistory` |
 | M8 | `myMemberships`, `membershipStatus`, `myDevices`, `invites`, `invite` |
 
 Until M2 builds `issue_links`, `status_history` and `index_changes`, the M1 fields that read them answer with fixed values: `IssueRow.prStates` is `[]`, `statusEnteredAt` is null, and `indexStatus.cursor` is the sum of every `head_operation_index` as a string (`"0"` for an empty index), which changes whenever the index applies an operation. The M1 list refetches when the reactor subscription reports a change to a document it shows and when that cursor changes.
@@ -550,7 +552,7 @@ The account registry gives Connect three kinds of URL: the **local** Switchboard
 |---|---|---|---|
 | Lists, counts and search: `issueGroups`, `listIssues`, `listIssueIds`, `issuesByIds`, `searchIssues`, `resolveRef`, `firstSortKey`, `issueCounts`, `indexStatus`, `indexChanges` | Local Switchboard (the owned or replicated index). Browser-only: the owner. | Desktop: never offline. Browser-only: unavailable; open issues still work. | "Lists need a connection to *host*. Open issues still work offline." |
 | Issue side data: `issueChildren`, `issueRelations`, `issueCycles`, `statusHistory`, `issuePlans`, `planRevisions`, `planActivity` | As lists | As lists; the section shows the last data it loaded | "Sub-issues need a connection" and the same form per section |
-| Cycles, initiatives and dashboards: `cycles`, `cycle`, `unfinishedIssueIds`, `cycleAssignees`, `burnup`, `initiatives`, `initiative`, `issueCount`, `issueBreakdown`, `throughput`, `pulse`, `activityFeed`, `githubConflictCounts` | As lists | Desktop: works. Browser-only: widgets keep their last data; a first load needs the connection. | "Offline · updated 10:42" |
+| Cycles, initiatives and dashboards: `cycles`, `cycle`, `unfinishedIssueIds`, `cycleAssignees`, `burnup`, `initiatives`, `initiative`, `issueCount`, `issueBreakdown`, `throughput`, `throughputDays`, `pulse`, `activityFeed`, `githubConflictCounts` | As lists | Desktop: works. Browser-only: widgets keep their last data; a first load needs the connection. | "Offline · updated 10:42" |
 | Inbox: `inbox`, `inboxItem`, `inboxCount`, `notifierStatus`, `inboxChanged`, the notification mutations and `retryNotifier` | Owner | The last loaded list, read-only; the badge keeps its last count | "Offline. The inbox shows what was loaded last." |
 | `agents` | Owner (a replica answers without `lastUsedAt`) | The workspace document's agent list, without last use | — |
 | Workspace administration: every mutation under "Workspaces and projects", "Members" and "Agents and GitHub", including `deleteWorkspaceDocument` and the Q18-fallback mutations; `invites` | Owner | Controls are disabled with a tooltip | "This needs a connection to *host*." |

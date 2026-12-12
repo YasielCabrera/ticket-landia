@@ -246,7 +246,13 @@ A widget's `config` is `JSONText` holding one JSON object: `version` (1 today) a
 
 ### Dashboards page
 
-The workspace and every project have a Dashboards page ([design system](12-design-system.md) for routes). Its tabs are the scope's dashboards in `position` order. "+" creates one (name and icon). A tab's menu has Rename, Duplicate, Add to favorites (the shared `favorites` list in `account.preferences`, see [planning](09-planning.md#favorites)) and Delete. The last tab viewed is remembered per scope in `account.preferences` (`dashboards.lastTab`).
+The workspace and every project have a Dashboards page ([design system](12-design-system.md) for routes). One toolbar row holds everything above the grid: the tabs on the left, then on the right the page's freshness and the edit controls.
+
+Its tabs are the scope's dashboards in `position` order. "+" creates one (name and icon). The active tab has a menu with Rename, Duplicate, Add to favorites (the shared `favorites` list in `account.preferences`, see [planning](09-planning.md#favorites)) and Delete; the other tabs show only their name. When the tabs don't fit, the strip scrolls sideways and fades out before the right side. The last tab viewed is remembered per scope in `account.preferences` (`dashboards.lastTab`).
+
+**Freshness.** Outside edit mode the toolbar shows a dot, "Updated 3 min ago" and a Refresh all button. The time is the oldest read among the page's loaded widgets, so it holds for all of them, and it counts up as time passes. While any widget shows data it couldn't refresh, the line is the offline one instead ("Offline · updated 10:42"). Refresh all loads every widget again; each widget's own Refresh stays in its menu. Below 860 px the toolbar keeps the dot and the button and drops the words.
+
+**A dashboard with no widgets** says "This dashboard has no widgets yet" with one line of help. For a member it has an Add widget button, which starts edit mode and opens the Add widget panel. Others see the words without the button.
 
 With no dashboard documents, the scope shows a built-in **Overview** tab with a default layout. It has no document, so its route uses the fixed id `overview`: `/$workspace/dashboards/overview` and `/$workspace/$projectKey/dashboards/overview` ([12 §6](12-design-system.md#6-route-map)). Saving an edit to it creates a document named "Overview" with these widgets, and the page moves to that document's route. Once the scope has a dashboard document, `overview` redirects to the last or first dashboard.
 
@@ -254,24 +260,28 @@ Default Overview layout, as `x, y, w, h` on the 12-column grid:
 
 | Widget | Config | Project scope | Workspace scope |
 |---|---|---|---|
-| `issue_count` "Open" | `filters`: `statusCategory is_not [COMPLETED, CANCELED]` | 0, 0, 3, 3 | 0, 0, 3, 3 |
-| `issue_count` "In progress" | `filters`: `statusCategory is [STARTED]` | 3, 0, 3, 3 | 3, 0, 3, 3 |
-| `issue_count` "Overdue" | `filters`: `dueDate before today` and `statusCategory is_not [COMPLETED, CANCELED]` | 6, 0, 3, 3 | 6, 0, 3, 3 |
-| `issue_count` "Completed in the last 7 days" | `filters`: `completed after today-7` | 9, 0, 3, 3 | 9, 0, 3, 3 |
-| `breakdown` | `by: STATUS` in a project, `by: PROJECT` in the workspace | 0, 3, 6, 6 | 0, 3, 6, 6 |
-| `throughput` | Defaults | 6, 3, 6, 6 | 6, 3, 6, 6 |
-| `burnup` | `source: CYCLE`, `cycleId: "active"`. Only when the project has cycles on. | 0, 9, 6, 6 | — |
-| `initiative_progress` | Defaults | — | 0, 9, 6, 6 |
-| `recent_issues` | Defaults | 6, 9, 6, 7 with cycles on; 0, 9, 6, 7 with cycles off | — |
-| `activity_feed` | Defaults | 0, 15, 6, 7 with cycles on; 6, 9, 6, 7 with cycles off | 6, 9, 6, 7 |
+| `issue_count` "Open" | `filters`: `statusCategory is_not [COMPLETED, CANCELED]` | 0, 0, 3, 2 | 0, 0, 3, 2 |
+| `issue_count` "In progress" | `filters`: `statusCategory is [STARTED]` | 3, 0, 3, 2 | 3, 0, 3, 2 |
+| `issue_count` "Overdue" | `filters`: `dueDate before today` and `statusCategory is_not [COMPLETED, CANCELED]` | 6, 0, 3, 2 | 6, 0, 3, 2 |
+| `issue_count` "Completed in the last 7 days" | `filters`: `completed after today-7` | 9, 0, 3, 2 | 9, 0, 3, 2 |
+| `breakdown` | `by: STATUS` in a project, `by: PROJECT` in the workspace | 0, 2, 6, 5 | 0, 2, 6, 5 |
+| `throughput` | Defaults | 6, 2, 6, 5 | 6, 2, 6, 5 |
+| `burnup` | `source: CYCLE`, `cycleId: "active"`. Only when the project has cycles on. | 0, 7, 6, 6 | — |
+| `initiative_progress` | Defaults | — | 0, 7, 6, 6 |
+| `recent_issues` | Defaults | 6, 7, 6, 6 with cycles on; 0, 7, 6, 6 with cycles off | — |
+| `activity_feed` | Defaults | 0, 13, 12, 6 with cycles on; 6, 7, 6, 6 with cycles off | 6, 7, 6, 6 |
 
-Widgets are borderless on the page background. A widget's menu outside edit mode has **Open as view** and **Refresh**.
+Every row of the default layout is full, with no gaps.
 
-**Open as view** is offered on `issue_count`, `breakdown` and `recent_issues`. It opens the scope's fixed tab, All issues for a workspace dashboard and the project's All tab for a project dashboard, with the widget's `filters` as that tab's unsaved overlay ([saved views](06-views-and-navigation.md#saved-views)). The overlay replaces the filters the tab had locally. Filters are not URL parameters, so the dashboard writes the overlay and then navigates. From there "Save as new view" keeps the result.
+Widgets are borderless on the page background. A widget's header has its title and, in muted text, what it shows: words from its config ("by status", "last 12 weeks", "active cycle · points", "by last update", "planned and active"), then what its data adds (a breakdown's total, "56 issues" or points, when each issue is in one bar; the GitHub widget's repository count). A widget's menu outside edit mode has **Open as view** and **Refresh**. It shows when the pointer is over the widget or focus is in it, and always on a device without hover.
+
+A widget whose filters match nothing says "No issues match this widget's filters." For a member it has an **Edit filters** button, which starts edit mode with that widget's settings open.
+
+**Open as view** is offered on `issue_count`, `breakdown` and `recent_issues`. The number of an `issue_count` tile does the same: the whole tile is a button that opens its issues. It opens the scope's fixed tab, All issues for a workspace dashboard and the project's All tab for a project dashboard, with the widget's `filters` as that tab's unsaved overlay ([saved views](06-views-and-navigation.md#saved-views)). The overlay replaces the filters the tab had locally. Filters are not URL parameters, so the dashboard writes the overlay and then navigates. From there "Save as new view" keeps the result. A breakdown row opens the same way, with one more condition for its bar (see the breakdown rule below).
 
 ### Edit layout
 
-1. **Edit layout** (members) switches the dashboard to edit mode. Each widget gets a drag handle in its header, a resize corner, a settings button and a remove button.
+1. **Edit layout** (members) switches the dashboard to edit mode. It sits at the end of the toolbar row; in edit mode Add widget, Save and Discard take its place, and the freshness line hides. Each widget gets a drag handle in its header, a resize corner, a settings button and a remove button.
 2. **Add widget** opens a right-hand panel: the catalog grouped as Issues, Planning and GitHub, with search, a description and a small preview per type. Clicking adds the widget at the first free spot at the bottom; dragging drops it on a cell, pushing others down.
 3. The settings popover edits the title (blank shows the type's name) and the type's config.
 4. **Save** sends one `SET_LAYOUT` with the revision the edit started from. **Discard** drops the draft. Leaving the page or switching tabs with unsaved changes asks "Discard layout changes?". The draft lives in memory only.
@@ -283,31 +293,43 @@ Grid: 12 columns, 40 px rows, 24 px column gap, 16 px row gap, vertical compacti
 
 All filters use the view filter schema of [views](06-views-and-navigation.md#filter-schema). `measure` is `COUNT` or `POINTS`; Points uses `issues.estimate`, counts unestimated issues as 0, and falls back to Count for projects with estimates off. Counts leave out archived issues unless a rule says otherwise.
 
-The last column names the index field a widget reads; signatures are in [18](18-index-api.md#schema). The widget fields take a `WidgetQuery`: the workspace id, the project id on a project dashboard, the widget's `filters`, and the viewer's `today` and `timeZone`. `burnup` and `throughput` take today from the server's UTC date; `pulse` and the filters use the viewer's `today` and time zone.
+The last column names the index field a widget reads; signatures are in [18](18-index-api.md#schema). The widget fields take a `WidgetQuery`: the workspace id, the project id on a project dashboard, the widget's `filters`, and the viewer's `today` and `timeZone`. `burnup` and `throughput` take today from the server's UTC date; `throughputDays`, `pulse` and the filters use the viewer's `today` and time zone.
 
 | Type | Shows | Config (defaults) | Size | Reads |
 |---|---|---|---|---|
-| `issue_count` | One number: issues matching a filter | `filters` (open issues), `measure` (`COUNT`) | 3×3 | `issueCount`, over `issues` and the filter joins |
-| `breakdown` | Bars per value | `by`: `STATUS`, `PRIORITY`, `ASSIGNEE`, `LABEL`, `PROJECT` (`STATUS`); `filters`; `measure` | 6×6 | `issueBreakdown`, one bar per value with key, label, color and value |
-| `throughput` | Created and completed per week | `weeks` 4–52 (12); `filters` | 6×6 | `throughput`, over `issues.created_at` and `status_history` |
+| `issue_count` | One number: issues matching a filter | `filters` (open issues), `measure` (`COUNT`) | 3×2 | `issueCount`, over `issues` and the filter joins |
+| `breakdown` | Bars per value | `by`: `STATUS`, `PRIORITY`, `ASSIGNEE`, `LABEL`, `PROJECT` (`STATUS`); `filters`; `measure` | 6×5 | `issueBreakdown`, one bar per value with key, label, color and value |
+| `throughput` | Created and completed per day or week | `granularity` `DAY` (default) or `WEEK`; `days` 7–60 (12); `weeks` 4–52 (12); `filters` | 6×5 | `throughputDays` or `throughput`, over `issues.created_at` and `status_history` |
 | `burnup` | Scope, started and completed per day with projected completion | `source`: `CYCLE`, `INITIATIVE`, `ALL` (`CYCLE`; `ALL` on a workspace dashboard); `cycleId` or `"active"` (`"active"`); `initiativeId`; `days` 30–365 for `ALL` (90); `measure`; `forecastWeeks` 1–8 (4); `forecast`: `LINE` or `RANGE` (`RANGE`) | 6×6 | `burnup`, over `issue_cycles`, `status_history` and `issues` |
 | `pulse` | Activity heatmap | `granularity`: `HOUR`, `DAY`, `WEEK` (`DAY`); `who`: `EVERYONE` or `ME`; `filters` | 12×5 | `pulse`, over `activity` |
-| `recent_issues` | Latest issues | `sort`: `CREATED` or `UPDATED`; `limit` 5–50 (10); `filters` | 6×7 | `listIssues` ([views](06-views-and-navigation.md#index-queries)) |
-| `activity_feed` | Latest activity rows | `limit` (20); `actor` (anyone); `types` (all); `filters` | 6×7 | `activityFeed`, over `activity` joined to `issues`, keyset on `(at, id)` |
+| `recent_issues` | Latest issues | `sort`: `CREATED` or `UPDATED`; `limit` 5–50 (10); `filters` | 6×6 | `listIssues` ([views](06-views-and-navigation.md#index-queries)) |
+| `activity_feed` | Latest activity rows | `limit` (20); `actor` (anyone); `types` (all); `filters` | 6×6 | `activityFeed`, over `activity` joined to `issues`, keyset on `(at, id)` |
 | `initiative_progress` | Initiatives with progress bar and health | `initiativeIds` (empty: Planned and Active ones in scope); `sort`: `TARGET`, `PROGRESS`, `HEALTH` | 6×6 | `initiatives` ([planning](09-planning.md#progress-and-health)) |
 | `github_sync_health` | Per bound repository: mode, last sync, last error, open GitHub issues, issues with conflicts | `projectIds` (all, workspace scope) | 6×5 | `Project.repositories` and `Project.syncStatus` from the local project documents for mode and last error; last sync and open GitHub issues from the github-sync status route when the owner is reachable, else as of the last error change ([08](08-github-sync.md#idempotency)); plus `githubConflictCounts`, over `issues.has_conflict` |
 
 Rules per widget:
 
 - **issue_count** and every `filters`: the date field `completed` filters on the day an issue was completed, with the definition throughput uses below. It is what "Completed in the last 7 days" is built from, and it reads `status_history` ([filter schema](06-views-and-navigation.md#filter-schema)).
-- **breakdown:** in a project, `STATUS` lists every status in project order, empty ones included. In the workspace, `STATUS` groups by status category, in category order, and `LABEL` by label name, merging names that differ only in case. `PRIORITY` keeps its fixed order, Urgent to No priority; the other values go largest first. More than 100 bars become the 99 largest and one `other`. An issue counts once per assignee and once per label, and gets an Unassigned or No label bucket when it has none. `PROJECT` is offered only in the workspace.
-- **throughput:** weeks start Monday, UTC. An issue is completed at the start of the unbroken run of `COMPLETED`-category stretches it is still in. So a move between two completed statuses isn't a second completion, and an issue reopened and closed again counts once, in the week of the last close. Archived issues still count.
+- **issue_count trend.** The index keeps history only for status category and creation, so a tile shows a trend only when its filters are exactly one condition that history answers: the `burnup` `ALL` series for open and started issues, and `throughputDays` for completed ones. `burnup` `ALL` honors only the scope, not `filters`, which is why a second condition rules the trend out.
+
+  | Filters | Daily series | Delta |
+  |---|---|---|
+  | `match: all`, `statusCategory is_not [COMPLETED, CANCELED]` (either order) | scope − completed | last day − 7 days earlier, "vs last week" |
+  | `statusCategory is [STARTED]` | started − completed | last day − 7 days earlier, "vs last week" |
+  | `completed after today-N`, N from 1 to 30 | issues completed in the N days ending on day d, by the day each was last completed | last day − N days earlier, "vs previous N days" |
+  | Anything else, the Overdue tile included | — | — |
+
+  An open or started tile asks `burnup` with `source: ALL`, its `measure` and 38 `days` (30 sparkline points plus the week the delta looks back), so these tiles ask the same, and the page sends one request while it runs. A completed tile asks `throughputDays` without filters for two windows of days, or 30 points of one when that is more. Its windows are read today, so an issue reopened since then is in none of them, and both windows compare like with like. It counts issues, so a tile that measures points shows no trend. The number always comes from `issueCount`. When the trend fails, comes back empty, or its last day isn't the tile's number, the tile shows no trend. The delta line shows an arrow, the signed change with a real minus sign and the period words; the words drop out when the tile is narrower than 190 px, and the sparkline when it has less than 40 px. A tile whose filters hold `dueDate before today` and whose number is above 0 shows a "Late" pill.
+- **breakdown:** in a project, `STATUS` lists every status in project order, empty ones included. In the workspace, `STATUS` groups by status category, in category order, and `LABEL` by label name, merging names that differ only in case. `PRIORITY` keeps its fixed order, Urgent to No priority; the other values go largest first. More than 100 bars become the 99 largest and one `other`. An issue counts once per assignee and once per label, and gets an Unassigned or No label bucket when it has none. `PROJECT` is offered only in the workspace. Each row shows the status icon, priority icon or avatar of its value, a bar (in a project's `STATUS`, the status's own color), the value and its share; empty rows are dimmed.
+  - **Row drill-down.** A row is a button when its key maps to a filter value: a project's `STATUS` key is a status id (`status is`), the workspace's is a category (`statusCategory is`); `PRIORITY` gives `priority is`; `PROJECT` gives `project is`; `ASSIGNEE` gives `assignee is`, with `none` as `null`; `LABEL` gives `labels is`, with `none` as `null` and `label:<name>` as `name:<name>` in the workspace and as the ids of the project's labels of that name in a project. `other`, a GitHub login (`gh:<login>`) and a label the project no longer has open nothing, because the filter bar can't name them. The row's condition is added to the widget's filters with AND, so a widget whose filters match any of two or more conditions has no row buttons.
+- **throughput:** `granularity` picks the bars. `DAY` draws the last `days` calendar days of the viewer's time zone, ending today. `WEEK` draws the last `weeks` weeks; weeks start Monday, UTC. `days` applies only to `DAY` and `weeks` only to `WEEK`. A widget saved before `granularity` existed has none, so it reads as `DAY` with 12 days. The chart has a value axis (top, middle and 0, the top rounded up to a multiple of 4) with gridlines, a pair of bars per day or week (created lighter, completed solid), and a legend with "avg N completed / day" or "/ week" over the complete days or weeks. Under the bars, days show their number, with the month on its first label, and only Mondays are labeled past 16 bars; weeks show month names. Today or the current week is hatched, and each pair of bars shows "Dec 7: 9 created, 8 completed" or "Week of Dec 7: 9 created, 8 completed" on hover and focus. The chart is one tab stop, on the latest bars at first; the left and right arrows move between bars. An issue is completed at the start of the unbroken run of `COMPLETED`-category stretches it is still in. So a move between two completed statuses isn't a second completion, and an issue reopened and closed again counts once, in the week of the last close. Archived issues still count.
 - **burnup:** the config becomes the query's `source`: a cycle id gives `CYCLE`, `"active"` gives `ACTIVE_CYCLE`, an initiative gives `INITIATIVE`, and `ALL` stays `ALL`. The cycle detail uses it with `CYCLE`. The day values are those in [planning](09-planning.md#cycle-detail). `INITIATIVE` uses current membership (`issues.initiative_id`) and draws the target date; `ALL` uses every issue in scope over `days`: on day D it counts the issues created on or before D, minus the unfinished ones archived by D, with the same category rules as a cycle. `"active"` is offered only in a project.
   - **Forecast windows.** The forecast uses trailing 7-day windows that end today: window 1 is the last 7 days, window 2 the 7 days before it, up to `forecastWeeks` windows. A window is clipped at the source's start: the cycle's start date, the initiative's start (`startDate`, else the day it was created), or the first of the `days` for `ALL`. A window that lies entirely before the start is left out. So a cycle on its third day forecasts from one 3-day window. A window's change is the value at the end of its last day minus the value at the end of the day before it. For the first window that earlier value is what the source really held at the end of the day before its start; only when nothing was in scope then does the first day's scope stand in as the opening scope, with completed 0.
   - **Rates.** A window's completion rate is its completions divided by its days; its scope rate is its scope change divided by its days. Windows are weighted from n (window 1, the newest) down to 1 (the oldest). `velocity` is the weighted daily completion rate and `growth` the weighted daily scope rate, never below 0.
   - **Projection.** With `remaining` = scope − completed today, `extra = growth × remaining / velocity`, `daysToGo = (remaining + extra) / velocity`, projected date = today + `daysToGo`, and the range is `daysToGo × 0.6` to `daysToGo × 1.4`. Each date rounds its days up to a whole day. With no completions in the windows, or nothing left, the widget says so instead of drawing a line. The axis starts at the first day and ends at the later of the end or target date and the projected date, never the pessimistic one. For a source other than a cycle, the future part is capped at twice the history's length after today. A cycle's axis isn't capped. The projection and the range are cut where they meet the axis end ([12 §3.8](12-design-system.md#38-chart-series)).
-- **pulse:** counts `activity` rows per bucket in the viewer's time zone. The config's `granularity` is the query's `unit`. `HOUR`: each column is a day and its rows are hours 0–23. `DAY`: each column is a week and its rows are weekdays. `WEEK`: each column holds 13 consecutive weeks. The number of columns is the widget's width in px divided by 14 (a 12 px cell and a 2 px gap), rounded down, from 1 to 60. `ME` matches `actor_address`, so it includes the viewer's agents.
-- **activity_feed:** `types` lists activity families, the same ones that group the issue timeline ([issues](05-issues.md#activity-timeline)); the query takes them as `families`. Empty means all.
+- **pulse:** counts `activity` rows per bucket in the viewer's time zone. With `DAY` the rows are labeled Mon, Wed and Fri; columns are labeled with their month (not with `WEEK`); each cell's tooltip has its date and count, and a "Less … More" legend sits below. The config's `granularity` is the query's `unit`. `HOUR`: each column is a day and its rows are hours 0–23. `DAY`: each column is a week and its rows are weekdays. `WEEK`: each column holds 13 consecutive weeks. The number of columns is the heatmap's width in px (the widget's, less the weekday labels) divided by 14 (a 12 px cell and a 2 px gap), rounded down, from 1 to 60. `ME` matches `actor_address`, so it includes the viewer's agents.
+- **recent_issues:** each row has the status icon, key, title (cut to fit, whole in its tooltip), "Nd late" in the warning color for an open issue past its due date, the first assignee's avatar and the relative time.
+- **activity_feed:** rows group under sticky "Today", "Yesterday" or date headings and read "**Name** verb KEY title" with the actor's avatar and the time of day. `types` lists activity families, the same ones that group the issue timeline ([issues](05-issues.md#activity-timeline)); the query takes them as `families`. Empty means all.
 
 | Family | Entries |
 |---|---|
@@ -334,7 +356,7 @@ Rules per widget:
 
 ### Freshness and offline
 
-Widgets load independently; a failed one shows its error and Retry. Queries re-run when the index subgraph's change feed ticks for the scope (debounced 5 s) and when the tab regains focus. Widgets that depend on the clock (`pulse`, `burnup`, `initiative_progress`) also refresh every 5 minutes.
+Widgets load independently. A loading widget shows a skeleton shaped like it (a number, bars, a chart or a list); a failed one shows its error and Retry. The toolbar's freshness line is described under [Dashboards page](#dashboards-page). Queries re-run when the index subgraph's change feed ticks for the scope (debounced 5 s) and when the tab regains focus. Widgets that depend on the clock (`pulse`, `burnup`, `initiative_progress`) also refresh every 5 minutes.
 
 Dashboards read the index, so a device with a local replica always has them. On a browser-only Connect offline, widgets keep their last data under "Offline · updated 10:42"; on a first load offline the page says dashboards need a connection to the workspace server. Layout edits still work offline, because they are document operations; new widgets show placeholders until the connection returns.
 

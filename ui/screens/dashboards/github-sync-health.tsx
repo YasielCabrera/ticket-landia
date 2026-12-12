@@ -3,13 +3,17 @@
 // error come from the project documents this device holds; the last sync and
 // open GitHub issues from the github-sync status route when the owner answers, else
 // as of the last error change; conflicts from `githubConflictCounts`.
+import { CircleAlert } from "lucide-react";
 import { useMemo } from "react";
+import { GitHubMark } from "../../components/github-mark.js";
+import { Badge } from "../../components/ui/badge.js";
 import { useGitHubApi, type RepositoryStatus } from "../../lib/github-api.js";
 import { useOptionalWorkspace } from "../../lib/workspace-context.js";
-import { formatRelative, t } from "../../strings/index.js";
+import { formatRelative, t, type MessageKey } from "../../strings/index.js";
 import { useDashboardsApi } from "./api.js";
 import { StateView } from "./state-view.js";
 import { useWidgetData } from "./use-widget-data.js";
+import { HeaderNote } from "./widget-frame.js";
 import { keyOf, type WidgetProps } from "./widgets/shared.js";
 
 type Row = {
@@ -68,7 +72,7 @@ export function GitHubSyncHealthWidget(props: WidgetProps) {
     },
   );
   return (
-    <StateView state={state} retry={retry}>
+    <StateView state={state} retry={retry} shape="list">
       {({ counts, live }) => {
         const rows: Row[] = projects.flatMap((project) =>
           project.state.global.repositories.map((repository) => {
@@ -107,58 +111,67 @@ export function GitHubSyncHealthWidget(props: WidgetProps) {
             </p>
           );
         return (
-          <table className="w-full text-sm">
-            <thead className="text-start text-xs text-muted-foreground">
-              <tr>
-                <th className="text-start font-normal">
-                  {t("dashboards.github.repository")}
-                </th>
-                <th className="text-start font-normal">
-                  {t("dashboards.github.mode")}
-                </th>
-                <th className="text-start font-normal">
-                  {t("dashboards.github.lastSync")}
-                </th>
-                <th className="text-start font-normal">
-                  {t("dashboards.github.issues")}
-                </th>
-                <th className="text-start font-normal">
-                  {t("dashboards.github.conflicts")}
-                </th>
-              </tr>
-            </thead>
-            <tbody>
+          <>
+            <HeaderNote>
+              {t("dashboards.context.repositories", { count: rows.length })}
+            </HeaderNote>
+            <ul className="-mx-1.5 flex min-h-0 flex-1 flex-col overflow-auto text-sm">
               {rows.map((row) => (
-                <tr key={row.repositoryId} data-repository={row.repo}>
-                  <td className="py-1">
-                    <span>{row.repo}</span>
+                <li
+                  key={row.repositoryId}
+                  data-repository={row.repo}
+                  className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-0.5 px-1.5 py-1.5 not-first:border-t not-first:border-border/60"
+                >
+                  <span className="flex min-w-0 items-center gap-2 font-medium">
+                    <GitHubMark className="size-4 shrink-0" />
+                    <span className="truncate" title={row.repo}>
+                      {row.repo}
+                    </span>
                     {context.projectId === null && (
-                      <span className="ms-2 text-xs text-muted-foreground">
+                      <span className="truncate text-xs font-normal text-muted-foreground">
                         {row.projectName}
                       </span>
                     )}
+                  </span>
+                  <Badge variant="secondary" className="font-normal">
+                    {t(`dashboards.github.mode.${row.mode}` as MessageKey)}
+                  </Badge>
+                  <span className="col-span-full flex flex-wrap items-center gap-x-3 gap-y-1 ps-6 text-xs text-muted-foreground">
                     {row.lastError && (
-                      <span className="block text-xs text-destructive">
-                        {row.lastError}
+                      <span className="inline-flex min-w-0 items-center gap-1 text-destructive">
+                        <CircleAlert
+                          className="size-3.5 shrink-0"
+                          aria-hidden
+                        />
+                        <span className="truncate">{row.lastError}</span>
                       </span>
                     )}
-                  </td>
-                  <td>{t(`dashboards.github.mode.${row.mode}` as never)}</td>
-                  <td>
-                    {row.lastSyncedAt
-                      ? formatRelative(row.lastSyncedAt)
-                      : t("dashboards.github.never")}
-                  </td>
-                  <td className="tabular-nums">
-                    {row.openGitHubIssues ?? "–"}
-                  </td>
-                  <td className="tabular-nums">
-                    {row.conflicts} / {row.linked}
-                  </td>
-                </tr>
+                    <span>
+                      {row.lastSyncedAt
+                        ? t("dashboards.github.synced", {
+                            time: formatRelative(row.lastSyncedAt),
+                          })
+                        : t("dashboards.github.never")}
+                    </span>
+                    {row.openGitHubIssues !== null && (
+                      <span>
+                        {t("dashboards.github.open", {
+                          count: row.openGitHubIssues,
+                        })}
+                      </span>
+                    )}
+                    <span className={row.conflicts ? "text-foreground" : ""}>
+                      {row.conflicts
+                        ? t("dashboards.github.conflictCount", {
+                            count: row.conflicts,
+                          })
+                        : t("dashboards.github.noConflicts")}
+                    </span>
+                  </span>
+                </li>
               ))}
-            </tbody>
-          </table>
+            </ul>
+          </>
         );
       }}
     </StateView>

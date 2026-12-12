@@ -65,10 +65,10 @@ export function BurnupChart(props: BurnupChartProps) {
             forecastWeeks: weeks,
           })
       : undefined,
-    { key, workspaceId: props.workspaceId, clock: true },
+    { key, workspaceId: props.workspaceId, clock: true, signal: props.signal },
   );
   return (
-    <StateView state={state} retry={retry}>
+    <StateView state={state} retry={retry} shape="chart">
       {(result) => (
         <BurnupFigure
           result={result}
@@ -143,7 +143,7 @@ export function BurnupFigure(props: {
 
   const caption = captionOf(result);
   return (
-    <div className="flex h-full min-h-0 flex-col gap-2">
+    <div className="flex h-full min-h-0 flex-1 flex-col gap-2">
       <svg
         role="img"
         aria-label={t("dashboards.burnup.label")}

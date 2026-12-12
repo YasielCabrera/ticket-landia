@@ -33,6 +33,11 @@ export type ThroughputWeek = {
   created: number;
   completed: number;
 };
+export type ThroughputDay = {
+  day: string;
+  created: number;
+  completed: number;
+};
 export type BurnupSource = {
   kind: "CYCLE" | "ACTIVE_CYCLE" | "INITIATIVE" | "ALL";
   cycleId?: string;
@@ -100,6 +105,7 @@ export interface DashboardsApi {
     measure: Measure,
   ): Promise<BreakdownBar[]>;
   throughput(query: WidgetQuery, weeks: number): Promise<ThroughputWeek[]>;
+  throughputDays(query: WidgetQuery, days: number): Promise<ThroughputDay[]>;
   burnup(input: {
     query: WidgetQuery;
     source: BurnupSource;
@@ -147,6 +153,8 @@ export function dashboardsApi(send: IndexGraphql): DashboardsApi {
       call("issueBreakdown", "issueBreakdown", { query, by, measure }),
     throughput: (query, weeks) =>
       call("throughput", "throughput", { query, weeks }),
+    throughputDays: (query, days) =>
+      call("throughputDays", "throughputDays", { query, days }),
     burnup: (input) => call("burnup", "burnup", input),
     pulse: (query, unit, columns, who) =>
       call("pulse", "pulse", { query, unit, columns, who }),

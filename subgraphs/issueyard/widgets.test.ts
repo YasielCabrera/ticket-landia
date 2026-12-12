@@ -549,6 +549,38 @@ describe("throughput", () => {
   });
 });
 
+describe("throughputDays", () => {
+  it("counts each issue in the viewer's calendar day, across a clock change", async () => {
+    const w = await world();
+    await w.deliver(
+      w.issue("t1", { createdAt: 2 }),
+      w.issue("t2", { createdAt: 8 }),
+      w.status("t1", "done", 4, 2),
+      w.status("t2", "done", 9, 3),
+    );
+    const days = await widgets.throughputDays(w.store, w.scope, {
+      query: query({ today: MARCH(9), timeZone: "America/New_York" }),
+      days: 7,
+    });
+    expect(days.map((day) => [day.day, day.created, day.completed])).toEqual([
+      [MARCH(3), 0, 1],
+      [MARCH(4), 0, 0],
+      [MARCH(5), 0, 0],
+      [MARCH(6), 0, 0],
+      [MARCH(7), 0, 0],
+      [MARCH(8), 1, 1],
+      [MARCH(9), 0, 0],
+    ]);
+  });
+
+  it("refuses fewer than 7 days", async () => {
+    const w = await world();
+    await expect(
+      widgets.throughputDays(w.store, w.scope, { query: query(), days: 6 }),
+    ).rejects.toMatchObject({ extensions: { code: "INVALID_INPUT" } });
+  });
+});
+
 describe("issueCount and issueBreakdown", () => {
   async function filled() {
     const w = await world();
