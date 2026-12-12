@@ -11,7 +11,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { chosenHome } from "../../lib/home-store.js";
 import { t } from "../../strings/index.js";
 import { FakeIndexApi } from "../testing/fake-index-api.js";
-import { AccountHome } from "./account-home.js";
+import { AccountDevices } from "./account-devices.js";
 
 afterEach(cleanup);
 beforeEach(() => localStorage.clear());
@@ -37,10 +37,11 @@ function world() {
   };
 }
 
-describe("Settings → Home", () => {
+describe("Devices & home → Home", () => {
   it("shows a desktop's own account as this device only", () => {
     render(
-      <AccountHome
+      <AccountDevices
+        devices={[]}
         homeUrl="http://127.0.0.1:7123"
         localOrigin="http://127.0.0.1:7879"
       />,
@@ -50,7 +51,7 @@ describe("Settings → Home", () => {
 
   it("changes home from the URL typed in the dialog", async () => {
     const { apiFor, fakes } = world();
-    render(<AccountHome homeUrl={OLD} apiFor={apiFor} />);
+    render(<AccountDevices devices={[]} homeUrl={OLD} apiFor={apiFor} />);
     await userEvent.click(
       screen.getByRole("button", { name: t("home.change") }),
     );
@@ -75,7 +76,7 @@ describe("Settings → Home", () => {
   it("explains a home that doesn't accept the address", async () => {
     const { apiFor, fakes } = world();
     fakes.get(NEW)!.failNext("createAccount", "ACCOUNT_NOT_ALLOWED");
-    render(<AccountHome homeUrl={OLD} apiFor={apiFor} />);
+    render(<AccountDevices devices={[]} homeUrl={OLD} apiFor={apiFor} />);
     await userEvent.click(
       screen.getByRole("button", { name: t("home.change") }),
     );
@@ -94,8 +95,8 @@ describe("Settings → Home", () => {
     expect(fakes.get(OLD)!.account_?.homeUrl).toBe(OLD);
   });
 
-  it("points this device at a home by hand", async () => {
-    render(<AccountHome homeUrl={OLD} />);
+  it("points this computer at a home by hand, marked as only this computer", async () => {
+    render(<AccountDevices devices={[]} homeUrl={OLD} />);
     await userEvent.type(screen.getByLabelText(t("home.change.url")), NEW);
     await userEvent.click(
       screen.getByRole("button", { name: t("home.pointHere.submit") }),
@@ -104,5 +105,9 @@ describe("Settings → Home", () => {
     expect(
       screen.getByText(t("home.pointHere.done", { url: NEW })),
     ).toBeTruthy();
+    expect(
+      screen.getByRole("heading", { name: t("home.pointHere.title") })
+        .parentElement?.textContent,
+    ).toContain(t("settings.scope.device"));
   });
 });

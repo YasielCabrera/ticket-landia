@@ -61,7 +61,7 @@ export const notificationStrings = {
   "inbox.prompt.turnOn": "Turn on",
   "inbox.prompt.notNow": "Not now",
   "settings.notifications.description":
-    "Who you watch for and how you hear about it, in this workspace.",
+    "What reaches you outside the inbox. The inbox always gets everything.",
   "settings.notifications.autoWatch": "Auto-watch",
   "settings.notifications.autoWatch.description":
     "Watch issues you create, are assigned, comment on or are mentioned in.",
@@ -70,12 +70,14 @@ export const notificationStrings = {
   "settings.notifications.autoWatch.never": "Never",
   "settings.notifications.autoWatch.offline":
     "Needs a connection to the workspace's server.",
-  "settings.notifications.workspaceDefault": "Workspace default",
+  "settings.notifications.autoWatch.elsewhere":
+    "Auto-watch is set in each workspace, on your profile there.",
+  "settings.notifications.autoWatch.link": "Your profile in {name}",
+  "settings.notifications.workspaceDefault": "Auto-watch for new members",
   "settings.notifications.workspaceDefault.description":
     "Whether members auto-watch unless they choose otherwise.",
-  "settings.notifications.workspaceDefault.on": "On",
-  "settings.desktop.description": "Desktop notifications on this device.",
   "settings.desktop.device": "Desktop notifications",
+  "settings.desktop.device.title": "On this computer",
   "settings.desktop.device.description":
     "Per device, because the browser grants permission per device.",
   "settings.desktop.device.descriptionApp":
@@ -86,7 +88,7 @@ export const notificationStrings = {
     "This browser doesn't support desktop notifications.",
   "settings.desktop.types": "What to show",
   "settings.desktop.types.description":
-    "Applies to every workspace. The inbox always gets every type.",
+    "Applies to every workspace and every device. The inbox always gets every type.",
   "notification.type.ASSIGNED": "Assigned to you",
   "notification.type.MENTIONED": "Mentions",
   "notification.type.COMMENTED": "Comments",

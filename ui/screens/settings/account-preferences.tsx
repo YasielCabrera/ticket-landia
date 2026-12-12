@@ -1,4 +1,3 @@
-import { CommitInput } from "../../components/commit-input.js";
 import {
   Select,
   SelectContent,
@@ -7,9 +6,8 @@ import {
   SelectValue,
 } from "../../components/ui/select.js";
 import { useAccountPreferences, type Preferences } from "../../lib/account.js";
-import type { IndexApi } from "../../lib/index-api.js";
-import { useIndexApi } from "../../lib/use-index-api.js";
-import { useWorkspace } from "../../lib/workspace-context.js";
+import { AppLink, paths } from "../../lib/links.js";
+import { useOptionalWorkspace } from "../../lib/workspace-context.js";
 import { t } from "../../strings/index.js";
 import {
   SettingsGroup,
@@ -19,70 +17,37 @@ import {
 } from "./layout.js";
 
 export function AccountPreferencesRoute() {
-  const { workspace, me } = useWorkspace();
   const { preferences, set, ready } = useAccountPreferences();
-  const handle =
-    workspace.state.global.members.find((m) => m.address.toLowerCase() === me)
-      ?.handle ?? "";
+  const slug = useOptionalWorkspace()?.slug;
   return (
     <AccountPreferences
-      workspaceId={workspace.header.id}
-      workspaceName={workspace.state.global.name}
-      handle={handle}
       preferences={preferences}
       preferencesReady={ready}
       setPreference={set}
-      api={useIndexApi()}
+      appearanceHref={slug && paths.workspaceSettings(slug, "appearance")}
     />
   );
 }
 
 /**
- * Account → Profile and preferences (12 §5.9): the handle for this
- * workspace (setHandle on the owner) and the account-wide preferences, which
- * live in the account document.
+ * Account → Preferences (12 §5.9): the preferences that follow the account
+ * to every device, which live in the account document.
  */
 export function AccountPreferences(props: {
-  workspaceId: string;
-  workspaceName: string;
-  handle: string;
   preferences: Preferences;
   preferencesReady: boolean;
   setPreference: (key: string, value: unknown) => Promise<void>;
-  api: IndexApi | undefined;
+  /** This computer's Appearance page, where the theme is. */
+  appearanceHref?: string;
 }) {
   const { state, save } = useSaveState();
-  const api = props.api;
   return (
     <SettingsPage
       title={t("settings.preferences")}
       description={t("settings.account.preferences.description")}
+      scope="account"
       save={state}
     >
-      <SettingsGroup
-        title={t("settings.account.profile")}
-        description={t("settings.account.profile.description", {
-          workspace: props.workspaceName,
-        })}
-      >
-        <SettingsRow
-          label={t("settings.account.handle")}
-          description={t("settings.account.handle.description")}
-          htmlFor="handle"
-        >
-          <CommitInput
-            id="handle"
-            value={props.handle}
-            disabled={!api}
-            maxLength={39}
-            onCommit={(handle) =>
-              void save(() =>
-                api!.setHandle({ workspaceId: props.workspaceId, handle }),
-              )
-            }
-          />
-        </SettingsRow>
-      </SettingsGroup>
       <SettingsGroup title={t("settings.account.issues")}>
         <SettingsRow
           label={t("settings.account.openMode")}
@@ -141,6 +106,17 @@ export function AccountPreferences(props: {
           </Select>
         </SettingsRow>
       </SettingsGroup>
+      {props.appearanceHref && (
+        <p className="text-xs text-muted-foreground">
+          {t("settings.account.preferences.theme")}{" "}
+          <AppLink
+            href={props.appearanceHref}
+            className="text-foreground underline-offset-4 hover:underline"
+          >
+            {t("settings.appearance")}
+          </AppLink>
+        </p>
+      )}
     </SettingsPage>
   );
 }

@@ -15,16 +15,28 @@ export const settingsStrings = {
   "role.former": "Former member",
 
   "settings.back": "Back to {name}",
-  "settings.scope.workspace": "Workspace",
-  "settings.scope.account": "Account",
-  "settings.scope.project": "Project {key}",
+  "settings.group.workspace": "Workspace",
+  "settings.group.member": "You in {name}",
+  "settings.group.account": "Account",
+  "settings.group.device": "This computer",
+  "settings.group.project": "Project {key}",
+  "settings.cross.account":
+    "Your preferences, notifications, agents and devices",
+  "settings.cross.account.link": "Account settings",
+  "settings.cross.workspace": "Members, projects, GitHub and agents of {name}",
+  "settings.cross.workspace.link": "{name} settings",
+  "settings.scope.workspace": "Everyone in {name}",
+  "settings.scope.member": "Only you, in {name}",
+  "settings.scope.account": "You, on every device",
+  "settings.scope.device": "Only this computer",
+  "settings.scope.thisWorkspace": "this workspace",
   "settings.saving": "Saving…",
   "settings.saved": "Saved",
   "settings.retry": "Retry",
   "settings.adminsOnly": "Only owners and admins can change these settings.",
 
   "settings.workspace.general.description":
-    "The workspace's name, slug and look.",
+    "The workspace's name and look, and the defaults its members start with.",
   "settings.workspace.details": "Workspace",
   "settings.workspace.name": "Name",
   "settings.workspace.slug": "Slug",
@@ -34,6 +46,9 @@ export const settingsStrings = {
   "settings.workspace.appearance.description":
     "One or two characters on the workspace color.",
   "settings.workspace.color": "Workspace color",
+  "settings.workspace.memberDefaults": "Member defaults",
+  "settings.workspace.memberDefaults.description":
+    "Where members start. Each member can change their own auto-watch.",
   "settings.workspace.defaultProject": "Default project",
   "settings.workspace.defaultProject.description":
     "Where new issues go from workspace views, and the project the workspace opens.",
@@ -49,13 +64,18 @@ export const settingsStrings = {
   "settings.workspace.projects.count":
     "{count, plural, one {# project} other {# projects}}",
 
+  "settings.profile.title": "Your profile in {name}",
+  "settings.profile.description":
+    "How you appear and what you watch in {name}. Other workspaces have their own.",
+  "settings.profile.group": "Profile",
+  "settings.profile.handle": "Handle",
+  "settings.profile.handle.description":
+    "Unique in {name}. Mentions and branch names use it.",
+  "settings.profile.notifications": "Notifications",
+
   "settings.account.preferences.description":
-    "Your handle here and the preferences that follow your account to every device.",
-  "settings.account.profile": "Profile",
-  "settings.account.profile.description": "How you appear in {workspace}.",
-  "settings.account.handle": "Handle",
-  "settings.account.handle.description":
-    "Unique in this workspace. Mentions and branch names use it.",
+    "How Issueyard behaves for you. These follow your account to every device.",
+  "settings.account.preferences.theme": "Theme is set on each computer.",
   "settings.account.issues": "Issues",
   "settings.account.openMode": "Open issues in",
   "settings.account.openMode.description":
@@ -67,8 +87,13 @@ export const settingsStrings = {
     "Where the newest activity on an issue shows.",
   "settings.account.activityOrder.oldest": "Oldest first",
   "settings.account.activityOrder.newest": "Newest first",
+  "settings.appearance.description": "How Issueyard looks on this computer.",
+  "settings.appearance.theme": "Theme",
+  "settings.appearance.theme.description":
+    "System follows your computer's light or dark setting.",
+
   "settings.account.about.description":
-    "Versions, and a diagnostics file you can send yourself.",
+    "Versions, updates, and a diagnostics file you can send yourself.",
   "settings.account.about.versions": "Versions",
   "settings.account.about.version": "This app",
   "settings.account.about.server": "Switchboard",
@@ -78,63 +103,64 @@ export const settingsStrings = {
   "settings.account.about.diagnostics.description":
     "Writes a file on this computer with the versions above. Nothing is sent anywhere.",
   "settings.account.about.export": "Export diagnostics",
-  "settings.account.about.backup": "Backup",
-  "settings.account.about.backup.description":
+  "settings.backup.pageDescription":
+    "A copy of this computer's Issueyard data in a folder you choose, and a way back to it.",
+  "settings.backup.notOffered":
+    "Backup and restore are in the Issueyard desktop app, for an owner of the open workspace.",
+  "settings.backup.title": "Backup",
+  "settings.backup.description":
     "A copy of this computer's Issueyard data in a folder you choose. Pick one on another disk or in a synced folder.",
-  "settings.account.about.backup.dataDir": "Data folder",
-  "settings.account.about.backup.last": "Last backup",
-  "settings.account.about.backup.never": "None yet",
-  "settings.account.about.backup.made": "{when} · {size}",
-  "settings.account.about.backup.failed": "Failed {when}: {reason}",
-  "settings.account.about.backup.pending":
-    "Waiting for the app to restart: {destination}",
-  "settings.account.about.backup.unavailable": "Can't be read",
-  "settings.account.about.backup.now": "Back up now",
-  "settings.account.about.backup.confirm.title": "Back up this computer?",
-  "settings.account.about.backup.confirm.restart":
+  "settings.backup.dataDir": "Data folder",
+  "settings.backup.last": "Last backup",
+  "settings.backup.never": "None yet",
+  "settings.backup.made": "{when} · {size}",
+  "settings.backup.failed": "Failed {when}: {reason}",
+  "settings.backup.pending": "Waiting for the app to restart: {destination}",
+  "settings.backup.unavailable": "Can't be read",
+  "settings.backup.now": "Back up now",
+  "settings.backup.confirm.title": "Back up this computer?",
+  "settings.backup.confirm.restart":
     "Issueyard restarts its local server to copy the data with its stores closed, so sync and agents pause for a moment. There is {size} to copy.",
-  "settings.account.about.backup.confirm.private":
+  "settings.backup.confirm.private":
     "The backup holds this app's signing key, so keep it as private as this computer. It doesn't hold the GitHub token key, which stays in this computer's keychain: restored on another computer, GitHub is connected again.",
-  "settings.account.about.backup.confirm.choose": "Choose folder…",
-  "settings.account.about.backup.restarting":
+  "settings.backup.confirm.choose": "Choose folder…",
+  "settings.backup.restarting":
     "Backing up. Issueyard is restarting its local server…",
-  "settings.account.about.backup.notRestarted":
+  "settings.backup.notRestarted":
     "The backup is requested, but the app couldn't restart: {reason}. It runs the next time Issueyard starts.",
-  "settings.account.about.restore.open": "Restore from a folder…",
-  "settings.account.about.restore.list": "Backups",
-  "settings.account.about.restore.list.description":
+  "settings.restore.open": "Restore from a folder…",
+  "settings.restore.list": "Backups",
+  "settings.restore.list.description":
     "The backups in the folders this app backed up into, newest first. For a backup you moved elsewhere, use Restore from a folder.",
-  "settings.account.about.restore.list.empty":
+  "settings.restore.list.empty":
     "No backups in the folders this app backed up into.",
-  "settings.account.about.restore.list.backup": "{when} · {size}",
-  "settings.account.about.restore.list.version": "Issueyard {version}",
-  "settings.account.about.restore.list.before":
+  "settings.restore.list.backup": "{when} · {size}",
+  "settings.restore.list.version": "Issueyard {version}",
+  "settings.restore.list.before":
     "Data from before the restore of {when} · {size}",
-  "settings.account.about.restore.list.restore": "Restore",
-  "settings.account.about.restore.list.restoreLabel":
-    "Restore the backup of {when}",
-  "settings.account.about.restore.last": "Last restore",
-  "settings.account.about.restore.made": "{when}: the backup of {backup}",
-  "settings.account.about.restore.before": "The data from before is in:",
-  "settings.account.about.restore.failed":
+  "settings.restore.list.restore": "Restore",
+  "settings.restore.list.restoreLabel": "Restore the backup of {when}",
+  "settings.restore.last": "Last restore",
+  "settings.restore.made": "{when}: the backup of {backup}",
+  "settings.restore.before": "The data from before is in:",
+  "settings.restore.failed":
     "Failed {when}: {reason} The app kept the data it had.",
-  "settings.account.about.restore.pending":
+  "settings.restore.pending":
     "Waiting for the app to restart to restore: {source}",
-  "settings.account.about.restore.confirm.title": "Restore from a backup?",
-  "settings.account.about.restore.confirm.pick":
+  "settings.restore.confirm.title": "Restore from a backup?",
+  "settings.restore.confirm.pick":
     "Pick the backup's folder, the one named issueyard-backup and a time. Issueyard checks it before anything changes.",
-  "settings.account.about.restore.confirm.choose": "Choose backup…",
-  "settings.account.about.restore.confirm.checking": "Checking the backup…",
-  "settings.account.about.restore.confirm.backup":
-    "The backup of {when} · {size}",
-  "settings.account.about.restore.confirm.replace":
+  "settings.restore.confirm.choose": "Choose backup…",
+  "settings.restore.confirm.checking": "Checking the backup…",
+  "settings.restore.confirm.backup": "The backup of {when} · {size}",
+  "settings.restore.confirm.replace":
     "This computer's workspaces go back to that time: what was made since is no longer in the app. The data the app has now moves to a new folder in the data folder, and this page shows which. Issueyard restarts its local server, so sync and agents pause for a moment.",
-  "settings.account.about.restore.confirm.otherKey":
+  "settings.restore.confirm.otherKey":
     "This backup is from another computer or another data folder. Its signing key replaces this app's, so don't run Issueyard on that data again: two apps with one key sign as one bot. Each GitHub connection shows Reconnect needed until you connect it again.",
-  "settings.account.about.restore.confirm.submit": "Restore and restart",
-  "settings.account.about.restore.restarting":
+  "settings.restore.confirm.submit": "Restore and restart",
+  "settings.restore.restarting":
     "Restoring. Issueyard is restarting its local server…",
-  "settings.account.about.restore.notRestarted":
+  "settings.restore.notRestarted":
     "The restore is requested, but the app couldn't restart: {reason}. It runs the next time Issueyard starts.",
 
   "settings.project.general.description": "The details of {name}.",

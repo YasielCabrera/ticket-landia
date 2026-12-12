@@ -96,7 +96,7 @@ type MemberProfile {
   id: OID! address: EthereumAddress!
   handle: String!               # ^[a-z0-9][a-z0-9-]{0,38}$, unique per workspace; used by @mentions.
                                 # Assigned at join from the Renown username, else the short address; a taken handle gets -2, -3, …;
-                                # changed in Account → Profile through the `setHandle` mutation (P21)
+                                # changed in Settings → Your profile through the `setHandle` mutation (P21)
   displayName: String avatarUrl: URL
   githubLogin: String githubUserId: Int
   autoWatch: Boolean            # personal auto-watch in this workspace; null = follow WorkspaceSettings.autoWatch.

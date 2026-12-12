@@ -9,12 +9,12 @@ import {
   SelectTrigger,
   SelectValue,
 } from "../../components/ui/select.js";
+import { Switch } from "../../components/ui/switch.js";
 import { at, dispatchAsync, type Dispatch } from "../../lib/dispatch.js";
 import type { IndexApi } from "../../lib/index-api.js";
 import { useIndexApi } from "../../lib/use-index-api.js";
 import {
   atLeast,
-  isLastOwner,
   type ProjectDocument,
   type Role,
   type WorkspaceAction,
@@ -22,7 +22,7 @@ import {
 } from "../../lib/workspace.js";
 import { useWorkspace } from "../../lib/workspace-context.js";
 import { MoveWorkspaceSection } from "./move-workspace-section.js";
-import { WorkspaceExit } from "./workspace-exit.js";
+import { DeleteWorkspaceGroup } from "./workspace-exit.js";
 import { t } from "../../strings/index.js";
 import {
   SettingsGroup,
@@ -34,7 +34,7 @@ import {
 const NONE = "none";
 
 export function WorkspaceGeneralRoute() {
-  const { workspace, projects, role, roleFor, me } = useWorkspace();
+  const { workspace, projects, role } = useWorkspace();
   const [, dispatch] = useDispatch(workspace);
   const navigate = useNavigate();
   return (
@@ -42,7 +42,6 @@ export function WorkspaceGeneralRoute() {
       workspace={workspace}
       projects={projects}
       role={role}
-      lastOwner={isLastOwner(workspace.state.global.members, roleFor, me)}
       dispatch={dispatch}
       api={useIndexApi()}
       onGone={() => void navigate({ to: "/" })}
@@ -50,13 +49,15 @@ export function WorkspaceGeneralRoute() {
   );
 }
 
-/** Workspace → General (12 §5.9): name, slug, icon and color, default project, and leaving or deleting. */
+/**
+ * Workspace → General (12 §5.9): name, slug, icon and color, the defaults
+ * members start with, and moving or deleting the workspace. Leaving it is on
+ * Your profile.
+ */
 export function WorkspaceGeneral(props: {
   workspace: WorkspaceDocument;
   projects: ProjectDocument[];
   role: Role | null;
-  /** The caller is the workspace's only owner. */
-  lastOwner?: boolean;
   dispatch: Dispatch<WorkspaceAction>;
   api?: IndexApi;
   onGone?: () => void;
@@ -70,6 +71,7 @@ export function WorkspaceGeneral(props: {
     <SettingsPage
       title={t("settings.general")}
       description={t("settings.workspace.general.description")}
+      scope="workspace"
       save={state}
     >
       <SettingsGroup
@@ -138,6 +140,15 @@ export function WorkspaceGeneral(props: {
             />
           </div>
         </SettingsRow>
+      </SettingsGroup>
+      <SettingsGroup
+        title={t("settings.workspace.memberDefaults")}
+        description={
+          canEdit
+            ? t("settings.workspace.memberDefaults.description")
+            : t("settings.adminsOnly")
+        }
+      >
         <SettingsRow
           label={t("settings.workspace.defaultProject")}
           description={t("settings.workspace.defaultProject.description")}
@@ -174,15 +185,36 @@ export function WorkspaceGeneral(props: {
             </SelectContent>
           </Select>
         </SettingsRow>
+        {canEdit && (
+          <SettingsRow
+            label={t("settings.notifications.workspaceDefault")}
+            description={t(
+              "settings.notifications.workspaceDefault.description",
+            )}
+          >
+            <Switch
+              aria-label={t("settings.notifications.workspaceDefault")}
+              checked={ws.settings.autoWatch}
+              onCheckedChange={(autoWatch) =>
+                void run(
+                  Workspace.actions.setWorkspaceSettings({
+                    defaultProjectId: ws.settings.defaultProjectId,
+                    autoWatch,
+                    at: at(),
+                  }),
+                )
+              }
+            />
+          </SettingsRow>
+        )}
       </SettingsGroup>
       <MoveWorkspaceSection workspace={props.workspace} role={props.role} />
-      <WorkspaceExit
+      <DeleteWorkspaceGroup
         api={props.api}
         workspaceId={props.workspace.header.id}
         name={ws.name}
         slug={ws.slug}
         role={props.role}
-        lastOwner={props.lastOwner}
         onGone={props.onGone}
       />
     </SettingsPage>

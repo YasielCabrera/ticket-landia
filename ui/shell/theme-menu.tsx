@@ -3,15 +3,23 @@ import * as DropdownMenuPrimitive from "@radix-ui/react-dropdown-menu";
 import { Monitor, Moon, Sun, type LucideIcon } from "lucide-react";
 import { t, type MessageKey } from "../strings/index.js";
 
-const choices: [Choice, LucideIcon, MessageKey][] = [
+export type ThemeChoice = "light" | "dark" | "system";
+
+export const THEME_CHOICES: [ThemeChoice, LucideIcon, MessageKey][] = [
   ["system", Monitor, "header.theme.system"],
   ["light", Sun, "header.theme.light"],
   ["dark", Moon, "header.theme.dark"],
 ];
-type Choice = "light" | "dark" | "system";
 
-const isChoice = (value: string): value is Choice =>
-  choices.some(([choice]) => choice === value);
+export const isThemeChoice = (value: string): value is ThemeChoice =>
+  THEME_CHOICES.some(([choice]) => choice === value);
+
+/** This device's theme choice, which Connect stores, and its setter. */
+export function useThemeChoice() {
+  const { theme, isSystem, setTheme } = useTheme();
+  const choice: ThemeChoice = isSystem ? "system" : theme;
+  return [choice, setTheme] as const;
+}
 
 /**
  * Light, dark or system, per device (12 §2.4): a row of the account menu
@@ -19,21 +27,20 @@ const isChoice = (value: string): value is Choice =>
  * Connect stores the choice.
  */
 export function ThemeRow() {
-  const { theme, isSystem, setTheme } = useTheme();
-  const choice: Choice = isSystem ? "system" : theme;
+  const [choice, setTheme] = useThemeChoice();
   return (
     <div className="flex items-center justify-between gap-2 px-2 py-1 text-sm">
       {t("header.theme")}
       <DropdownMenuPrimitive.RadioGroup
         value={choice}
         onValueChange={(value) => {
-          if (isChoice(value)) setTheme(value);
+          if (isThemeChoice(value)) setTheme(value);
         }}
         aria-label={t("header.theme")}
         data-theme-choice={choice}
         className="flex items-center gap-0.5 rounded-full border p-0.5"
       >
-        {choices.map(([value, Icon, label]) => (
+        {THEME_CHOICES.map(([value, Icon, label]) => (
           <DropdownMenuPrimitive.RadioItem
             key={value}
             value={value}

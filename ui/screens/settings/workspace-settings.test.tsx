@@ -8,7 +8,7 @@ import {
 } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { Workspace } from "document-models/workspace";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { IndexApiProvider } from "../../lib/use-index-api.js";
 import { WorkspaceProvider } from "../../lib/workspace-context.js";
 import type {
@@ -99,7 +99,55 @@ describe("Workspace → General", () => {
         .getByLabelText(t("settings.workspace.name"))
         .hasAttribute("disabled"),
     ).toBe(true);
-    expect(screen.getByText(t("settings.adminsOnly"))).toBeTruthy();
+    // The details and Member defaults groups each say why they are read-only.
+    expect(screen.getAllByText(t("settings.adminsOnly"))).toHaveLength(2);
+    expect(
+      screen.queryByLabelText(t("settings.notifications.workspaceDefault")),
+    ).toBeNull();
+  });
+
+  it("says its settings reach everyone in the workspace", () => {
+    const store = documentStore<WorkspaceDocument, WorkspaceAction>(
+      Workspace,
+      workspace({ name: "Acme" }),
+    );
+    render(
+      <WorkspaceProvider data={workspaceData(store.document, "owner")}>
+        <WorkspaceGeneral
+          workspace={store.document}
+          projects={[]}
+          role="owner"
+          dispatch={store.dispatch}
+        />
+      </WorkspaceProvider>,
+    );
+    expect(
+      screen.getByText(t("settings.scope.workspace", { name: "Acme" })),
+    ).toBeTruthy();
+  });
+
+  it("lets an admin set the members' auto-watch default through SET_WORKSPACE_SETTINGS", async () => {
+    const store = documentStore<WorkspaceDocument, WorkspaceAction>(
+      Workspace,
+      workspace(),
+    );
+    render(
+      <WorkspaceProvider data={workspaceData(store.document, "admin")}>
+        <WorkspaceGeneral
+          workspace={store.document}
+          projects={[]}
+          role="admin"
+          dispatch={store.dispatch}
+        />
+      </WorkspaceProvider>,
+    );
+    screen.getByLabelText(t("settings.notifications.workspaceDefault")).click();
+    await vi.waitFor(() =>
+      expect(store.dispatched.map((a) => a.type)).toEqual([
+        "SET_WORKSPACE_SETTINGS",
+      ]),
+    );
+    expect(store.document.state.global.settings.autoWatch).toBe(true);
   });
 });
 

@@ -4,6 +4,7 @@ export const switcher = {
   "switcher.open": "Switch workspace",
   "switcher.workspaces": "Workspaces",
   "switcher.create": "Create workspace",
+  "switcher.settings": "{name} settings",
   "switcher.createTitle": "Create a workspace",
   "switcher.projects": "Projects in {workspace}",
   "switcher.search": "Search projects",

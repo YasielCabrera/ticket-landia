@@ -263,6 +263,20 @@ describe("the workspace switcher", () => {
     ).toBeTruthy();
   });
 
+  it("opens the open workspace's settings", async () => {
+    const { router } = setup();
+    const popover = await openSwitcher();
+    await userEvent.click(
+      within(popover).getByRole("button", {
+        name: t("switcher.settings", { name: "Acme" }),
+      }),
+    );
+    await waitFor(() =>
+      expect(router.state.location.pathname).toBe("/acme/settings/general"),
+    );
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
   it("groups the projects as Starred, Recently opened, All and Hidden", async () => {
     setup();
     const popover = await openSwitcher();

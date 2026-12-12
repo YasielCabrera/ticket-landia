@@ -524,6 +524,7 @@ export function MyAgentsSettings(props: MyAgentsSettingsProps) {
   const agents = data?.agents ?? [];
   return (
     <SettingsPage
+      scope="account"
       title={t("settings.myAgents")}
       description={t("settings.myAgents.description")}
       save={saveState}

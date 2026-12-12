@@ -1,5 +1,8 @@
 // Strings of the device list screens (owner: lane L4). A key lives in one area file only (areas.test.ts).
 export const devicesStrings = {
+  "devices.page.description":
+    "Where your account lives, and every desktop app signed in to it.",
+  "devices.title": "Devices",
   "devices.description":
     "Each desktop app is a device of your account. Sign out one that is lost or no longer yours.",
   "devices.thisComputer": "This computer",

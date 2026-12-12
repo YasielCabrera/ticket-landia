@@ -62,7 +62,7 @@ There is no local key (P25). Every desktop runs the fleet's enforcement flags fr
 
 The account's home changes when a solo user connects a cloud home, or when an account moves from one hosted Switchboard to another. Changing home moves the account registry and the preferences. It moves no workspace.
 
-1. The user opens Settings → Account → Home, chooses **Change home** and types the new home's URL. Connect calls `serverInfo` on it and applies the checks of [First run](#first-run), step 5.
+1. The user opens Account settings → Devices & home, chooses **Change home** and types the new home's URL. Connect calls `serverInfo` on it and applies the checks of [First run](#first-run), step 5.
 2. Connect exports the preferences and the memberships from the account document on the old home. On a desktop it reads the local replica of the home drive, so an unreachable old home doesn't block the change.
 3. Connect calls `createAccount` on the **new home** with that export as `import`. The new home checks `ISSUEYARD_ALLOWED_ACCOUNTS`, creates the home drive and, as its bot, creates the account document (`INIT_ACCOUNT`, with its own URL as `homeUrl`) and writes the imported preferences and memberships into it. Devices are not imported; each one registers on the new home in step 6. An account that already exists there is returned unchanged, so a retry is harmless.
 4. Connect calls `changeHome` on the **old home** with the new URL. The old home, as its bot, dispatches `SET_HOME {homeUrl}` on its copy of the account document and from then on answers every account mutation for this address with `NOT_HOME`. Another device that still points at the old home sees the new `homeUrl` in the account document, follows it, and stores the new URL. If the old home is unreachable, this step is skipped and the other devices are pointed at the new home by hand, in the same settings page.
@@ -85,7 +85,7 @@ For the workspaces it replicates, a device's Switchboard never signs operations 
 
 Signing out a device (a lost laptop, for example):
 
-1. The user opens Settings → Account → Devices on any signed-in Connect and chooses **Sign out device**.
+1. The user opens Account settings → Devices & home on any signed-in Connect and chooses **Sign out device**.
 2. Connect calls `revokeDevice` on the **home**, which dispatches `REVOKE_DEVICE`.
 3. Connect calls `revokeDevice` on **every owner** in the registry. Each owner marks the device revoked in its `devices` table, removes the key from its permission tables and calls `invalidateCredential(address, chainId, deviceKey)`.
 4. An owner that was unreachable gets the same call from the next Connect of the account that starts: every start replays `revokeDevice` on each owner for each revoked device in the account document. The call is idempotent.
