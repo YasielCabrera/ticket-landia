@@ -1,5 +1,5 @@
-import { Copy } from "lucide-react";
 import { CommitInput } from "../../components/commit-input.js";
+import { CopyIcon, useCopy } from "../../components/copy-button.js";
 import { Button } from "../../components/ui/button.js";
 import {
   Select,
@@ -80,6 +80,7 @@ export function AccountPreferences(props: {
   rename: ((displayName: string) => Promise<void>) | undefined;
 }) {
   const { state, save } = useSaveState();
+  const wallet = useCopy(t("settings.account.wallet.copyFailed"));
   return (
     <SettingsPage
       title={t("settings.preferences")}
@@ -173,10 +174,11 @@ export function AccountPreferences(props: {
             <Button
               variant="outline"
               size="sm"
+              className="px-2.5"
               disabled={!props.address}
-              onClick={() => void navigator.clipboard.writeText(props.address)}
+              onClick={() => wallet.copy(props.address)}
             >
-              <Copy aria-hidden />
+              <CopyIcon copied={wallet.copied} />
               {t("settings.account.wallet.copy")}
             </Button>
           </div>

@@ -35,6 +35,7 @@ export const agentStrings = {
     "The issueyard-mcp command comes with the Issueyard desktop app.",
   "settings.agents.copy": "Copy command",
   "settings.agents.copied": "Copied",
+  "settings.agents.copyFailed": "Couldn't copy the command.",
   "settings.agents.waiting": "Waiting for the command to run…",
   "settings.agents.claimWaiting": "Waiting for the agent's request…",
   "settings.agents.claim":

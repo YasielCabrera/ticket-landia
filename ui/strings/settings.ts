@@ -82,9 +82,9 @@ export const settingsStrings = {
     "Shown on issues, comments and mentions in all your workspaces.",
   "settings.account.advanced": "Advanced",
   "settings.account.wallet": "Wallet address",
-  "settings.account.wallet.description":
-    "Identifies your account. Teammates don't see it.",
+  "settings.account.wallet.description": "Identifies your account.",
   "settings.account.wallet.copy": "Copy",
+  "settings.account.wallet.copyFailed": "Couldn't copy the wallet address.",
   "settings.account.issues": "Issues",
   "settings.account.openMode": "Open issues in",
   "settings.account.openMode.description":
