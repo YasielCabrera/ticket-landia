@@ -86,6 +86,7 @@ describe("settings back link", () => {
   });
 });
 
+// AC 12-24
 describe("the workspace door", () => {
   it("lists the workspace's sections, then your profile there, then the way to your account", async () => {
     show("/acme/settings/general");
@@ -133,6 +134,7 @@ describe("the workspace door", () => {
   });
 });
 
+// AC 12-24
 describe("the account door", () => {
   it("lists what follows the account, then this computer's, then the way back to the workspace", async () => {
     show("/acme/settings/my-agents");

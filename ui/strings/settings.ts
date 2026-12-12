@@ -44,7 +44,7 @@ export const settingsStrings = {
     "Changing it arrives with cloud homes.",
   "settings.workspace.appearance": "Icon and color",
   "settings.workspace.appearance.description":
-    "One or two characters on the workspace color.",
+    "One or two characters on the workspace color, or an uploaded logo.",
   "settings.workspace.color": "Workspace color",
   "settings.workspace.memberDefaults": "Member defaults",
   "settings.workspace.memberDefaults.description":
@@ -74,8 +74,17 @@ export const settingsStrings = {
   "settings.profile.notifications": "Notifications",
 
   "settings.account.preferences.description":
-    "How Issueyard behaves for you. These follow your account to every device.",
+    "How you appear to the people you work with, and the preferences that follow your account to every device.",
   "settings.account.preferences.theme": "Theme is set on each computer.",
+  "settings.account.profile": "Profile",
+  "settings.account.name": "Name",
+  "settings.account.name.description":
+    "Shown on issues, comments and mentions in all your workspaces.",
+  "settings.account.advanced": "Advanced",
+  "settings.account.wallet": "Wallet address",
+  "settings.account.wallet.description":
+    "Identifies your account. Teammates don't see it.",
+  "settings.account.wallet.copy": "Copy",
   "settings.account.issues": "Issues",
   "settings.account.openMode": "Open issues in",
   "settings.account.openMode.description":
@@ -174,6 +183,15 @@ export const settingsStrings = {
   "settings.project.description": "Description",
   "settings.project.appearance": "Icon and color",
   "settings.project.color": "Project color",
+  "logo.upload": "Upload logo",
+  "logo.change": "Change logo",
+  "logo.remove": "Remove logo",
+  "logo.current": "Current logo",
+  "logo.notImage":
+    "{name} isn't an image. Pick a PNG, JPEG, WebP, GIF, SVG or ICO file.",
+  "logo.tooLarge":
+    "{name} is too large for a logo. Pick an image under 10 MiB.",
+  "logo.unreadable": "{name} couldn't be read as an image.",
   "settings.project.lead": "Lead",
   "settings.project.access": "Access",
   "settings.project.access.open":
