@@ -3,6 +3,7 @@ export const DASHBOARD_OPERATIONS = {
   issueCount: `query IssueCount($query: WidgetQuery!, $measure: Measure!) { issueCount(query: $query, measure: $measure) { value measure } }`,
   issueBreakdown: `query IssueBreakdown($query: WidgetQuery!, $by: BreakdownBy!, $measure: Measure!) { issueBreakdown(query: $query, by: $by, measure: $measure) { key label color value } }`,
   throughput: `query Throughput($query: WidgetQuery!, $weeks: Int!) { throughput(query: $query, weeks: $weeks) { weekStart created completed } }`,
+  throughputDays: `query ThroughputDays($query: WidgetQuery!, $days: Int!) { throughputDays(query: $query, days: $days) { day created completed } }`,
   burnup: `query Burnup($query: WidgetQuery!, $source: BurnupSource!, $measure: Measure!, $days: Int!, $forecastWeeks: Int!) { burnup(query: $query, source: $source, measure: $measure, days: $days, forecastWeeks: $forecastWeeks) { measure days { date scope started completed } unestimated endDate forecast { velocity growth projected optimistic pessimistic } noForecast } }`,
   pulse: `query Pulse($query: WidgetQuery!, $unit: PulseUnit!, $columns: Int!, $who: PulseWho!) { pulse(query: $query, unit: $unit, columns: $columns, who: $who) { start cells } }`,
   activityFeed: `query ActivityFeed($query: WidgetQuery!, $actor: EthereumAddress, $families: [ActivityFamily!], $first: Int!) { activityFeed(query: $query, actor: $actor, families: $families, first: $first) { rows { id issueId issueKey issueTitle type family actor { kind address agentId label } at summary } endCursor hasMore } }`,

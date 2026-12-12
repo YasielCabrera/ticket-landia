@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import type { ConfigValues } from "../config.js";
 import type { WidgetQuery } from "../api.js";
 import type { FilterSet } from "../../../../packages/filters/src/index.js";
@@ -13,11 +14,20 @@ export type WidgetContext = {
   cyclesOn: boolean;
 };
 
+/** What a body can ask the page to do; absent while editing or without the rights. */
+export type WidgetActions = {
+  /** Opens these filters as the scope's All tab, as Open as view does. */
+  drill?: (filters: FilterSet) => void;
+  /** Enters edit mode with this widget's settings open. */
+  editFilters?: () => void;
+};
+
 export type WidgetProps = {
   values: ConfigValues;
   context: WidgetContext;
-  /** Bumped by the widget's Refresh. */
+  /** Bumped by the widget's Refresh and the page's Refresh all. */
   signal: number;
+  actions: WidgetActions;
 };
 
 export const queryOf = (
@@ -32,3 +42,24 @@ export const queryOf = (
 });
 
 export const keyOf = (...parts: unknown[]) => JSON.stringify(parts);
+
+/** The size of the element a callback ref is given, kept current as it resizes. */
+export function useSize() {
+  const [node, setNode] = useState<HTMLElement | null>(null);
+  const [size, setSize] = useState({ width: 0, height: 0 });
+  useEffect(() => {
+    if (!node) return;
+    const read = () =>
+      setSize({ width: node.clientWidth, height: node.clientHeight });
+    read();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(read);
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [node]);
+  return [setNode, size] as const;
+}
+
+/** Whole days from `from` to `to`, both `YYYY-MM-DD`. */
+export const daysFrom = (from: string, to: string) =>
+  Math.round((Date.parse(to) - Date.parse(from)) / 86_400_000);

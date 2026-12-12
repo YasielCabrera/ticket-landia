@@ -61,14 +61,14 @@ export function defaultOverview(
   });
   const project = scope === "PROJECT";
   const widgets = [
-    widget("open", "issue_count", t("dashboards.overview.open"), [0, 0, 3, 3], {
+    widget("open", "issue_count", t("dashboards.overview.open"), [0, 0, 3, 2], {
       filters: OPEN_FILTERS,
     }),
     widget(
       "progress",
       "issue_count",
       t("dashboards.overview.progress"),
-      [3, 0, 3, 3],
+      [3, 0, 3, 2],
       {
         filters: set({
           field: "statusCategory",
@@ -81,7 +81,7 @@ export function defaultOverview(
       "overdue",
       "issue_count",
       t("dashboards.overview.overdue"),
-      [6, 0, 3, 3],
+      [6, 0, 3, 2],
       {
         filters: set(
           { field: "dueDate", op: "before", values: ["today"] },
@@ -93,38 +93,35 @@ export function defaultOverview(
       "completed",
       "issue_count",
       t("dashboards.overview.completed"),
-      [9, 0, 3, 3],
+      [9, 0, 3, 2],
       {
         filters: set({ field: "completed", op: "after", values: ["today-7"] }),
       },
     ),
-    widget("breakdown", "breakdown", null, [0, 3, 6, 6], {
+    widget("breakdown", "breakdown", null, [0, 2, 6, 5], {
       by: project ? "STATUS" : "PROJECT",
     }),
-    widget("throughput", "throughput", null, [6, 3, 6, 6], {}),
+    widget("throughput", "throughput", null, [6, 2, 6, 5], {}),
   ];
   if (project) {
     if (cyclesOn)
       widgets.push(
-        widget("burnup", "burnup", null, [0, 9, 6, 6], {
+        widget("burnup", "burnup", null, [0, 7, 6, 6], {
           source: "CYCLE",
           cycleId: "active",
         }),
+        widget("recent", "recent_issues", null, [6, 7, 6, 6], {}),
+        widget("activity", "activity_feed", null, [0, 13, 12, 6], {}),
       );
-    widgets.push(
-      widget("recent", "recent_issues", null, [cyclesOn ? 6 : 0, 9, 6, 7], {}),
-      widget(
-        "activity",
-        "activity_feed",
-        null,
-        [cyclesOn ? 0 : 6, cyclesOn ? 15 : 9, 6, 7],
-        {},
-      ),
-    );
+    else
+      widgets.push(
+        widget("recent", "recent_issues", null, [0, 7, 6, 6], {}),
+        widget("activity", "activity_feed", null, [6, 7, 6, 6], {}),
+      );
   } else {
     widgets.push(
-      widget("initiatives", "initiative_progress", null, [0, 9, 6, 6], {}),
-      widget("activity", "activity_feed", null, [6, 9, 6, 7], {}),
+      widget("initiatives", "initiative_progress", null, [0, 7, 6, 6], {}),
+      widget("activity", "activity_feed", null, [6, 7, 6, 6], {}),
     );
   }
   return widgets;

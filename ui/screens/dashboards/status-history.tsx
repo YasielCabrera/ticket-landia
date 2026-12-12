@@ -154,7 +154,7 @@ export function StatusHistorySection(props: {
         )}
       </div>
       {isOpen && (
-        <StateView state={state} retry={retry}>
+        <StateView state={state} retry={retry} shape="chart">
           {(stretches) => (
             <HistoryBody
               stretches={stretches}

@@ -1,10 +1,9 @@
-import { useEffect, useState } from "react";
 import type { FilterSet } from "../../../../packages/filters/src/index.js";
 import { formatDate, t } from "../../../strings/index.js";
 import { useDashboardsApi, type PulseColumn } from "../api.js";
 import { StateView } from "../state-view.js";
 import { useWidgetData } from "../use-widget-data.js";
-import { keyOf, queryOf, type WidgetProps } from "./shared.js";
+import { keyOf, queryOf, useSize, type WidgetProps } from "./shared.js";
 
 const LEVEL_CLASS = [
   "bg-muted",
@@ -32,21 +31,22 @@ export function pulseLevels(columns: PulseColumn[]): number[][] {
   );
 }
 
-/** The width of the element a callback ref is given, kept current as it resizes. */
-function useWidth() {
-  const [node, setNode] = useState<HTMLElement | null>(null);
-  const [width, setWidth] = useState(0);
-  useEffect(() => {
-    if (!node) return;
-    const read = () => setWidth(node.clientWidth);
-    read();
-    if (typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver(read);
-    observer.observe(node);
-    return () => observer.disconnect();
-  }, [node]);
-  return [setNode, width] as const;
+/** When cell `row` of a column starting at `start` begins, for the unit the pulse is drawn in. */
+function cellStart(start: string, row: number, unit: string): Date {
+  const date = new Date(start);
+  if (unit === "HOUR") date.setHours(date.getHours() + row);
+  else date.setDate(date.getDate() + (unit === "DAY" ? row : row * 7));
+  return date;
 }
+
+const month = (date: Date) =>
+  new Intl.DateTimeFormat(undefined, { month: "short" }).format(date);
+const weekday = (offset: number) =>
+  new Intl.DateTimeFormat(undefined, { weekday: "short" }).format(
+    new Date(2026, 0, 5 + offset),
+  );
+const hour = (date: Date) =>
+  new Intl.DateTimeFormat(undefined, { hour: "numeric" }).format(date);
 
 export function PulseWidget(props: WidgetProps) {
   const { values, context } = props;
@@ -54,7 +54,7 @@ export function PulseWidget(props: WidgetProps) {
   const filters = values.filters as FilterSet;
   const unit = values.granularity as string;
   const who = values.who as string;
-  const [measure, width] = useWidth();
+  const [measure, { width }] = useSize();
   const columns = Math.max(1, Math.min(60, Math.floor(width / (CELL + GAP))));
   const { state, retry } = useWidgetData(
     api && width > 0
@@ -68,32 +68,95 @@ export function PulseWidget(props: WidgetProps) {
     },
   );
   return (
-    <div ref={measure} className="w-full">
-      <StateView state={state} retry={retry}>
-        {(data) => {
-          const levels = pulseLevels(data);
-          return (
-            <div
-              className="flex gap-0.5 overflow-hidden"
-              role="img"
-              aria-label={t("dashboards.type.pulse")}
+    <div className="flex min-h-0 w-full flex-1 gap-0.5">
+      {unit === "DAY" && (
+        <div
+          aria-hidden
+          className="flex w-6.5 shrink-0 flex-col gap-0.5 pt-4 text-[10px] leading-3 text-muted-foreground"
+        >
+          {Array.from({ length: 7 }, (_, row) => (
+            <span key={row} className="h-3">
+              {row % 2 === 0 && row < 6 ? weekday(row) : ""}
+            </span>
+          ))}
+        </div>
+      )}
+      <div ref={measure} className="flex min-h-0 min-w-0 flex-1 flex-col">
+        <StateView state={state} retry={retry} shape="chart">
+          {(data) => <Heatmap columns={data} unit={unit} />}
+        </StateView>
+      </div>
+    </div>
+  );
+}
+
+function Heatmap(props: { columns: PulseColumn[]; unit: string }) {
+  const { columns, unit } = props;
+  const levels = pulseLevels(columns);
+  const describe = (start: string, row: number, count: number) => {
+    const at = cellStart(start, row, unit);
+    return t("dashboards.pulse.cell", {
+      date: unit === "HOUR" ? `${formatDate(at)} ${hour(at)}` : formatDate(at),
+      count,
+    });
+  };
+  const months =
+    unit === "WEEK"
+      ? []
+      : columns.map((column, i) => {
+          const here = month(new Date(column.start));
+          return i === 0 || here !== month(new Date(columns[i - 1].start))
+            ? here
+            : "";
+        });
+  return (
+    <div className="flex min-h-0 flex-1 flex-col gap-1.5 overflow-hidden">
+      <div className="flex min-w-0 flex-col">
+        <div
+          aria-hidden
+          className="mb-0.5 flex h-3.5 gap-0.5 text-[10px] text-muted-foreground"
+        >
+          {months.map((label, i) => (
+            <span
+              key={columns[i].start}
+              className="w-3 shrink-0 overflow-visible whitespace-nowrap"
             >
-              {data.map((column, c) => (
-                <div key={column.start} className="flex flex-col gap-0.5">
-                  {column.cells.map((count, r) => (
-                    <span
-                      key={r}
-                      data-level={levels[c][r]}
-                      title={`${formatDate(column.start)}: ${count}`}
-                      className={`size-3 rounded-sm ${LEVEL_CLASS[levels[c][r]]}`}
-                    />
-                  ))}
-                </div>
+              {label}
+            </span>
+          ))}
+        </div>
+        <div
+          className="flex gap-0.5"
+          role="img"
+          aria-label={t("dashboards.type.pulse")}
+        >
+          {columns.map((column, c) => (
+            <div key={column.start} className="flex flex-col gap-0.5">
+              {column.cells.map((count, r) => (
+                <span
+                  key={r}
+                  data-level={levels[c][r]}
+                  title={describe(column.start, r, count)}
+                  className={`size-3 rounded-[3px] ${LEVEL_CLASS[levels[c][r]]}`}
+                />
               ))}
             </div>
-          );
-        }}
-      </StateView>
+          ))}
+        </div>
+      </div>
+      <p className="flex flex-wrap items-center gap-x-3.5 gap-y-1 text-xs text-muted-foreground">
+        <span className="inline-flex items-center gap-1">
+          {t("dashboards.pulse.less")}
+          {LEVEL_CLASS.map((level) => (
+            <span
+              key={level}
+              aria-hidden
+              className={`size-3 rounded-[3px] ${level}`}
+            />
+          ))}
+          {t("dashboards.pulse.more")}
+        </span>
+      </p>
     </div>
   );
 }

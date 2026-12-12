@@ -74,7 +74,12 @@ export const CONFIG_SPECS: Record<WidgetType, Record<string, KeySpec>> = {
     filters: filters(),
     measure: choice(["COUNT", "POINTS"]),
   },
-  throughput: { weeks: int(4, 52, 12), filters: filters() },
+  throughput: {
+    granularity: choice(["DAY", "WEEK"]),
+    days: int(7, 60, 12),
+    weeks: int(4, 52, 12),
+    filters: filters(),
+  },
   burnup: {
     source: choice(["CYCLE", "INITIATIVE", "ALL"]),
     cycleId: text("active"),

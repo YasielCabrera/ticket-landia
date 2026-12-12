@@ -1,5 +1,12 @@
 // @vitest-environment happy-dom
-import { act, cleanup, screen, waitFor, within } from "@testing-library/react";
+import {
+  act,
+  cleanup,
+  fireEvent,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
@@ -7,6 +14,7 @@ import {
   workspace,
   workspaceDataOf,
 } from "../../../tests/views/fixture.js";
+import { TooltipProvider } from "../../components/ui/tooltip.js";
 import { GitHubApiProvider, type GitHubApi } from "../../lib/github-api.js";
 import { IndexApiProvider } from "../../lib/use-index-api.js";
 import { WorkspaceProvider } from "../../lib/workspace-context.js";
@@ -16,8 +24,11 @@ import { FakeIndexApi } from "../testing/fake-index-api.js";
 import { DashboardsApiProvider } from "./api.js";
 import { readWidgetConfig } from "./config.js";
 import { pulseLevels } from "./widgets/pulse.js";
+import { axisLabels } from "./widgets/throughput.js";
 import { WidgetBody } from "./widgets/index.js";
-import type { WidgetContext } from "./widgets/shared.js";
+import type { WidgetActions, WidgetContext } from "./widgets/shared.js";
+import type { FilterSet } from "../../../packages/filters/src/index.js";
+import type { BurnupResult } from "./api.js";
 import { FakeDashboardsApi } from "./testing/fake-dashboards-api.js";
 
 vi.mock("@powerhousedao/reactor-browser", async (original) =>
@@ -51,6 +62,8 @@ function show(
   options: {
     github?: GitHubApi;
     data?: ReturnType<typeof workspaceDataOf>;
+    actions?: WidgetActions;
+    context?: Partial<WidgetContext>;
   } = {},
 ) {
   const body: ReactNode = (
@@ -65,8 +78,9 @@ function show(
         h: 6,
         config: JSON.stringify({ version: 1, ...config }),
       }}
-      context={context}
+      context={{ ...context, ...options.context }}
       signal={0}
+      actions={options.actions}
     />
   );
   const github = options.github;
@@ -74,11 +88,13 @@ function show(
     <WorkspaceProvider data={options.data ?? workspaceDataOf(workspace)}>
       <IndexApiProvider api={new FakeIndexApi()}>
         <DashboardsApiProvider api={api}>
-          {github ? (
-            <GitHubApiProvider api={github}>{body}</GitHubApiProvider>
-          ) : (
-            body
-          )}
+          <TooltipProvider>
+            {github ? (
+              <GitHubApiProvider api={github}>{body}</GitHubApiProvider>
+            ) : (
+              body
+            )}
+          </TooltipProvider>
         </DashboardsApiProvider>
       </IndexApiProvider>
     </WorkspaceProvider>,
@@ -130,9 +146,22 @@ describe("widget bodies", () => {
       { weekStart: "2026-11-23", created: 3, completed: 1 },
       { weekStart: "2026-11-30", created: 2, completed: 2 },
     ];
-    show(api, "throughput", { weeks: 8 });
+    show(api, "throughput", { granularity: "WEEK", weeks: 8 });
     expect(await screen.findAllByRole("listitem")).toHaveLength(2);
     expect(api.callsOf("throughput")[0].input).toMatchObject({ weeks: 8 });
+    expect(api.callsOf("throughputDays")).toHaveLength(0);
+  });
+
+  it("draws throughput per day unless the widget says weeks, 12 days by default", async () => {
+    const api = new FakeDashboardsApi();
+    api.days = [
+      { day: "2026-12-03", created: 3, completed: 1 },
+      { day: "2026-12-04", created: 2, completed: 2 },
+    ];
+    show(api, "throughput");
+    expect(await screen.findAllByRole("listitem")).toHaveLength(2);
+    expect(api.callsOf("throughputDays")[0].input).toMatchObject({ days: 12 });
+    expect(api.callsOf("throughput")).toHaveLength(0);
   });
 
   it("colors pulse cells by quartile among the non-empty ones", () => {
@@ -197,11 +226,10 @@ describe("widget bodies", () => {
       },
     ];
     show(api, "activity_feed", { types: ["COMMENT"] });
-    expect(
-      await screen.findByText(
-        t("dashboards.activity.COMMENT", { actor: "Alice", issue: "IY-1" }),
-      ),
-    ).toBeTruthy();
+    const row = (await screen.findByText("Alice")).closest("button")!;
+    expect(row.textContent).toContain(
+      `Alice ${t("dashboards.activity.verb.COMMENT")} IY-1 A`,
+    );
     expect(api.callsOf("activityFeed")[0].input).toMatchObject({
       options: { families: ["COMMENT"] },
     });
@@ -301,7 +329,9 @@ describe("github_sync_health", () => {
     });
     expect(row.textContent).toContain("rate limited");
     expect(row.textContent).toContain(t("dashboards.github.mode.TWO_WAY"));
-    expect(row.textContent).toContain("2 / 5");
+    expect(row.textContent).toContain(
+      t("dashboards.github.conflictCount", { count: 2 }),
+    );
     expect(row.textContent).toContain("3");
     expect(api.callsOf("githubConflictCounts")[0].input).toMatchObject({
       workspaceId: "workspace-1",
@@ -349,5 +379,304 @@ describe("a config read for the widgets", () => {
   it("falls back to the defaults for a burnup with a bad source", () => {
     const read = readWidgetConfig("burnup", JSON.stringify({ source: "NOPE" }));
     expect(read.kind === "ok" && read.values.source).toBe("CYCLE");
+  });
+});
+
+const openFilters: FilterSet = {
+  version: 1,
+  match: "all",
+  conditions: [
+    {
+      id: "open",
+      field: "statusCategory",
+      op: "is_not",
+      values: ["COMPLETED", "CANCELED"],
+    },
+  ],
+};
+
+/** 61 days whose open count (scope − completed) rises by one a day, ending at `last`. */
+function burnOf(last: number): BurnupResult {
+  return {
+    measure: "COUNT",
+    days: Array.from({ length: 61 }, (_, i) => ({
+      date: `d${i}`,
+      scope: last - 60 + i + 5,
+      started: 0,
+      completed: 5,
+    })),
+    unestimated: 0,
+    endDate: null,
+    forecast: null,
+    noForecast: null,
+  };
+}
+
+describe("issue_count tile", () => {
+  it("opens the widget's issues when the number is clicked", async () => {
+    const drill = vi.fn();
+    show(new FakeDashboardsApi(), "issue_count", {}, { actions: { drill } });
+    const tile = await screen.findByRole("button", {
+      name: t("dashboards.tile.open", { value: "7" }),
+    });
+    tile.click();
+    expect(drill).toHaveBeenCalledWith(openFilters);
+  });
+
+  it("is plain text while there is nowhere to open it, as in edit mode", async () => {
+    show(new FakeDashboardsApi(), "issue_count");
+    await screen.findByTestId("issue-count-value");
+    expect(screen.queryByRole("button")).toBeNull();
+  });
+
+  it("shows the week's change and a sparkline for the open count", async () => {
+    const api = new FakeDashboardsApi();
+    api.burn = burnOf(7);
+    show(api, "issue_count");
+    const delta = await screen.findByTestId("issue-count-delta");
+    expect(delta.textContent).toBe(`+7${t("dashboards.tile.vsWeek")}`);
+    expect(screen.getByTestId("issue-count-sparkline")).toBeTruthy();
+    expect(api.callsOf("burnup")[0].input).toMatchObject({
+      source: { kind: "ALL" },
+      measure: "COUNT",
+    });
+  });
+
+  it("hides the trend when the series ends on another number than the tile", async () => {
+    const api = new FakeDashboardsApi();
+    api.burn = burnOf(9);
+    show(api, "issue_count");
+    await screen.findByTestId("issue-count-value");
+    await waitFor(() => expect(api.callsOf("burnup")).toHaveLength(1));
+    expect(screen.queryByTestId("issue-count-delta")).toBeNull();
+  });
+
+  it("keeps the number when the trend fails", async () => {
+    const api = new FakeDashboardsApi();
+    const burnup = vi
+      .spyOn(api, "burnup")
+      .mockRejectedValue(Object.assign(new Error("X"), { code: "INTERNAL" }));
+    show(api, "issue_count");
+    expect((await screen.findByTestId("issue-count-value")).textContent).toBe(
+      "7",
+    );
+    await waitFor(() => expect(burnup).toHaveBeenCalled());
+    expect(screen.queryByTestId("issue-count-delta")).toBeNull();
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("asks for no trend when the filters can't be drawn from history", async () => {
+    const api = new FakeDashboardsApi();
+    show(api, "issue_count", {
+      filters: {
+        version: 1,
+        match: "all",
+        conditions: [
+          { id: "a", field: "dueDate", op: "before", values: ["today"] },
+          openFilters.conditions[0],
+        ],
+      },
+    });
+    await screen.findByTestId("issue-count-value");
+    expect(api.callsOf("burnup")).toHaveLength(0);
+    expect(screen.getByText(t("dashboards.tile.late"))).toBeTruthy();
+  });
+
+  it("asks for the trend once for several tiles on one page", async () => {
+    const api = new FakeDashboardsApi();
+    api.burn = burnOf(7);
+    const tile = (id: string, filters: unknown) => (
+      <WidgetBody
+        key={id}
+        widget={{
+          id,
+          type: "issue_count",
+          title: null,
+          x: 0,
+          y: 0,
+          w: 3,
+          h: 2,
+          config: JSON.stringify({ version: 1, filters }),
+        }}
+        context={context}
+        signal={0}
+      />
+    );
+    renderInRouter(
+      <WorkspaceProvider data={workspaceDataOf(workspace)}>
+        <DashboardsApiProvider api={api}>
+          {tile("a", openFilters)}
+          {tile("b", {
+            version: 1,
+            match: "all",
+            conditions: [
+              {
+                id: "s",
+                field: "statusCategory",
+                op: "is",
+                values: ["STARTED"],
+              },
+            ],
+          })}
+          {tile("c", {
+            version: 1,
+            match: "all",
+            conditions: [
+              { id: "c", field: "completed", op: "after", values: ["today-7"] },
+            ],
+          })}
+        </DashboardsApiProvider>
+      </WorkspaceProvider>,
+    );
+    await waitFor(() =>
+      expect(screen.getAllByTestId("issue-count-value")).toHaveLength(3),
+    );
+    expect(api.callsOf("burnup")).toHaveLength(1);
+    expect(api.callsOf("throughputDays")).toHaveLength(1);
+  });
+
+  it("compares a completed tile with the window before, from each day's completions", async () => {
+    const api = new FakeDashboardsApi();
+    api.count = { value: 4, measure: "COUNT" };
+    api.days = Array.from({ length: 36 }, (_, i) => ({
+      day: new Date(Date.UTC(2026, 9, 30 + i)).toISOString().slice(0, 10),
+      created: 0,
+      completed: i === 35 ? 4 : i === 28 ? 3 : 0,
+    }));
+    show(api, "issue_count", {
+      filters: {
+        version: 1,
+        match: "all",
+        conditions: [
+          { id: "c", field: "completed", op: "after", values: ["today-7"] },
+        ],
+      },
+    });
+    const delta = await screen.findByTestId("issue-count-delta");
+    expect(delta.textContent).toBe(
+      `+1${t("dashboards.tile.vsDays", { count: 7 })}`,
+    );
+    expect(api.callsOf("throughputDays")[0].input).toMatchObject({ days: 36 });
+    expect(api.callsOf("burnup")).toHaveLength(0);
+  });
+});
+
+describe("breakdown rows", () => {
+  it("open the widget's filters narrowed to the row, and only rows that name a filter value", async () => {
+    const api = new FakeDashboardsApi();
+    api.bars = [
+      { key: "STARTED", label: "Started", color: null, value: 4 },
+      { key: "other", label: "Other", color: null, value: 2 },
+    ];
+    const drill = vi.fn();
+    show(api, "breakdown", { by: "STATUS" }, { actions: { drill } });
+    const started = (await screen.findByText("Started")).closest("li")!;
+    within(started).getByRole("button").click();
+    expect(drill).toHaveBeenCalledWith({
+      version: 1,
+      match: "all",
+      conditions: [
+        { id: "drill", field: "statusCategory", op: "is", values: ["STARTED"] },
+      ],
+    });
+    const other = screen.getByText("Other").closest("li")!;
+    expect(within(other).queryByRole("button")).toBeNull();
+    expect(screen.getByText("67%")).toBeTruthy();
+  });
+
+  it("says no issues match and offers Edit filters to a member", async () => {
+    const editFilters = vi.fn();
+    show(
+      new FakeDashboardsApi(),
+      "breakdown",
+      {},
+      { actions: { editFilters } },
+    );
+    expect(await screen.findByText(t("dashboards.empty"))).toBeTruthy();
+    screen.getByRole("button", { name: t("dashboards.editFilters") }).click();
+    expect(editFilters).toHaveBeenCalled();
+  });
+});
+
+describe("throughput", () => {
+  it("labels each week, hatches the current one and averages the complete weeks", async () => {
+    const api = new FakeDashboardsApi();
+    api.weeks = [
+      { weekStart: "2026-11-23", created: 3, completed: 1 },
+      { weekStart: "2026-11-30", created: 2, completed: 3 },
+    ];
+    show(api, "throughput", { granularity: "WEEK" });
+    const week = await screen.findByRole("button", {
+      name: t("dashboards.throughput.weekSoFar", {
+        date: "Nov 30",
+        created: 2,
+        completed: 3,
+      }),
+    });
+    expect(week.dataset.current).toBe("true");
+    expect(
+      screen.getByText(t("dashboards.throughput.average", { average: "1.0" })),
+    ).toBeTruthy();
+  });
+
+  it("labels each day, hatches today and averages the days before it", async () => {
+    const api = new FakeDashboardsApi();
+    api.days = [
+      { day: "2026-12-02", created: 1, completed: 4 },
+      { day: "2026-12-03", created: 3, completed: 1 },
+      { day: "2026-12-04", created: 2, completed: 3 },
+    ];
+    show(api, "throughput");
+    const today = await screen.findByRole("button", {
+      name: t("dashboards.throughput.daySoFar", {
+        date: "Dec 4",
+        created: 2,
+        completed: 3,
+      }),
+    });
+    expect(today.dataset.current).toBe("true");
+    const before = screen.getByRole("button", {
+      name: t("dashboards.throughput.day", {
+        date: "Dec 3",
+        created: 3,
+        completed: 1,
+      }),
+    });
+    expect(before.dataset.current).toBeUndefined();
+    expect(
+      screen.getAllByRole("button").filter((bar) => bar.tabIndex === 0),
+    ).toEqual([today]);
+    today.focus();
+    fireEvent.keyDown(today, { key: "ArrowLeft" });
+    expect(document.activeElement).toBe(before);
+    expect(before.tabIndex).toBe(0);
+    expect(today.tabIndex).toBe(-1);
+    expect(
+      screen.getByText(
+        t("dashboards.throughput.averageDay", { average: "2.5" }),
+      ),
+    ).toBeTruthy();
+  });
+
+  it("puts day numbers under the bars, the month on its first label, and only Mondays past 16 bars", () => {
+    const days = (start: string, count: number) =>
+      Array.from({ length: count }, (_, i) => ({
+        start: new Date(Date.parse(start) + i * 86_400_000)
+          .toISOString()
+          .slice(0, 10),
+        created: 0,
+        completed: 0,
+      }));
+    const text = (label: { month: string | null; day: number | null }) =>
+      [label.month, label.day].filter((part) => part !== null).join(" ");
+    expect(axisLabels(days("2026-11-29", 4), "DAY").map(text)).toEqual([
+      "Nov 29",
+      "30",
+      "Dec 1",
+      "2",
+    ]);
+    expect(
+      axisLabels(days("2026-11-25", 17), "DAY").map(text).filter(Boolean),
+    ).toEqual(["Nov 30", "Dec 7"]);
   });
 });

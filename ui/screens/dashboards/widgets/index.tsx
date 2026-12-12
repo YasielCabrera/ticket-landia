@@ -8,7 +8,7 @@ import { BurnupWidget } from "./burnup.js";
 import { InitiativeProgressWidget } from "./initiative-progress.js";
 import { PulseWidget } from "./pulse.js";
 import { RecentIssuesWidget } from "./recent-issues.js";
-import type { WidgetContext, WidgetProps } from "./shared.js";
+import type { WidgetActions, WidgetContext, WidgetProps } from "./shared.js";
 import { ThroughputWidget } from "./throughput.js";
 import { IssueCountWidget } from "./issue-count.js";
 
@@ -29,6 +29,7 @@ export function WidgetBody(props: {
   widget: Widget;
   context: WidgetContext;
   signal: number;
+  actions?: WidgetActions;
 }) {
   const config = readWidgetConfig(
     props.widget.type,
@@ -47,6 +48,7 @@ export function WidgetBody(props: {
       values={config.values}
       context={props.context}
       signal={props.signal}
+      actions={props.actions ?? {}}
     />
   );
 }
